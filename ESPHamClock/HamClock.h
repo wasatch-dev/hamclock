@@ -1784,6 +1784,7 @@ extern void scheduleMapRedraw (void);
 extern bool mapSweepActive (void);
 extern void redrawMapBox (const SBox &box);
 extern void mm_redraw(void);
+extern void noteMapMark (int x, int y, int w, int h, bool now = false);
 extern bool mm_up (void);
 extern void ll2s (const LatLong &ll, SCoord &s, uint8_t edge);
 extern void ll2s (float lat, float lng, SCoord &s, uint8_t edge);
@@ -4083,7 +4084,7 @@ extern void drawZone (ZoneID id, uint16_t color, int n_only);
 
 extern void drawNATZFill (const SBox *clip);
 extern void drawNATZones (void);
-extern void drawNATZHighlight (int zone);
+extern void drawNATZHighlight (int zone, SBox &drawn_b);
 extern bool findNATZone (const LatLong &ll, int *zone);
 extern void getNATZTime (int zone, char *abbr, size_t abbr_len, char *tm, size_t tm_len);
 

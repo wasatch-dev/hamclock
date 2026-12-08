@@ -11,6 +11,8 @@
  *                   daylight rule or keeps one time all year.  Edit the table if a rule changes.
  */
 
+#include <algorithm>
+
 #include "HamClock.h"
 #include "natzones.h"
 
@@ -506,11 +508,15 @@ void drawNATZones (void)
 
 /* outline the given zone, used to highlight the zone under the cursor like the CQ and ITU zones do
  */
-void drawNATZHighlight (int zone)
+void drawNATZHighlight (int zone, SBox &drawn_b)
 {
+    drawn_b = {0, 0, 0, 0};
     int lw = getRawPathWidth (GRID_CSPR);
     if (lw == 0)
         return;
+
+    // raw bounds of what we draw, padded by the line width
+    int x0 = 1000000, y0 = 1000000, x1 = -1, y1 = -1;
 
     for (int r = 0; r < natz_n_rings; r++) {
         const NATZRing &ring = natz_rings[r];
@@ -522,10 +528,23 @@ void drawNATZHighlight (int zone)
             const int16_t *p = &natz_fill_pts[2*(ring.first + (i % ring.n))];
             SCoord sc;
             bool ok = natzProj (p[0], p[1], true, lw, sc);
-            if (ok && have_sp && segmentSpanOkRaw (sp, sc, lw))
+            if (ok && have_sp && segmentSpanOkRaw (sp, sc, lw)) {
                 tft.drawLineRaw (sp.x, sp.y, sc.x, sc.y, lw, EARTH_GRIDC00);
+                x0 = std::min ({x0, (int)sp.x - lw, (int)sc.x - lw});
+                y0 = std::min ({y0, (int)sp.y - lw, (int)sc.y - lw});
+                x1 = std::max ({x1, (int)sp.x + lw, (int)sc.x + lw});
+                y1 = std::max ({y1, (int)sp.y + lw, (int)sc.y + lw});
+            }
             sp = sc;
             have_sp = ok;
         }
+    }
+
+    // report in screen coords, rounded out
+    if (x1 >= 0) {
+        int sz = tft.SCALESZ;
+        int bx0 = std::max (0, x0/sz), by0 = std::max (0, y0/sz);
+        int bx1 = x1/sz + 2, by1 = y1/sz + 2;   // exclusive, rounded out
+        drawn_b = {(uint16_t)bx0, (uint16_t)by0, (uint16_t)(bx1 - bx0), (uint16_t)(by1 - by0)};
     }
 }

@@ -168,6 +168,17 @@ static bool drawIB_Mode (const char *mode, uint16_t tx, int dy, uint16_t &ty)
         return (false);
 }
 
+/* note the names bar and a dot of radius r at s as drawn over the map, so they can be erased later.
+ */
+static void noteNamesBar (uint16_t names_y, uint16_t names_w)
+{
+    noteMapMark (map_b.x + (map_b.w-names_w)/2, names_y, names_w, 14);
+}
+static void noteDot (const SCoord &s, int r)
+{
+    noteMapMark (s.x - r, s.y - r, 2*r + 1, 2*r + 1);
+}
+
 /* drawMouseLoc() helper for looking up city.
  * if city is wanted, found and over map: change ll, ms and names_w IN PLACE and draw dot and name
  * N.B. we assume the city name background is already erased
@@ -198,6 +209,8 @@ static bool drawIB_City (LatLong &ll, SCoord &ms, const SBox &info_b, uint16_t &
                 uint16_t names_x = map_b.x + (map_b.w-names_w)/2;
                 // dot
                 tft.fillCircle (city_ms.x, city_ms.y, CDOT_R, RA8875_RED);
+                noteDot (city_ms, CDOT_R);
+                noteNamesBar (names_y, names_w);
                 // name background
                 tft.fillRect (names_x, names_y, names_w, 14, RA8875_BLACK);
                 // name
@@ -245,6 +258,7 @@ static void drawIB_MapMarker (const LatLong &ll, const SBox &minfo_b, bool ignor
                 tft.drawCircleRaw (mark_s_raw.x, mark_s_raw.y, raw_r, tft.SCALESZ, marker_colors[i]);
             }
         }
+        noteDot (mark_s, MAPMARK_R + 1);
     }
 }
 
@@ -779,6 +793,7 @@ void drawInfoBox()
     // erase any previous city then reset was_city as flag for next time
     if (was_city) {
         tft.fillRect (names_x, names_y, names_w, names_h, RA8875_BLACK);
+        noteNamesBar (names_y, names_w);
         was_city = false;
     }
 
@@ -789,15 +804,26 @@ void drawInfoBox()
             drawZone (ZONE_CQ, EARTH_GRIDC00, cqzone_n);
         if (mapgrid_choice == MAPGRID_ITUZONES && findZoneNumber (ZONE_ITU, ms, &ituzone_n))
             drawZone (ZONE_ITU, EARTH_GRIDC00, ituzone_n);
-        int natz_n = 0;
-        if (mapgrid_choice == MAPGRID_NATZ && findNATZone (ll, &natz_n))
-            drawNATZHighlight (natz_n);
     }
+
+    // the time zone outline includes coasts the grid does not redraw, so erase it as soon as it changes
+    static int hl_natz = -1;
+    static SBox hl_natz_b;
+    int natz_n = -1;
+    if (!(draw_info && over_map && mapgrid_choice == MAPGRID_NATZ && findNATZone (ll, &natz_n)))
+        natz_n = -1;
+    if (hl_natz >= 0 && natz_n != hl_natz)
+        noteMapMark (hl_natz_b.x, hl_natz_b.y, hl_natz_b.w, hl_natz_b.h, true);
+    if (natz_n >= 0)
+        drawNATZHighlight (natz_n, hl_natz_b);
+    hl_natz = natz_n;
 
     // erase menu area if going to show new data or clean up edges when not mercator
     static bool drew_menu;
-    if (draw_info || (map_proj != MAPP_MERCATOR && drew_menu))
+    if (draw_info || (map_proj != MAPP_MERCATOR && drew_menu)) {
         fillSBox (minfo_b, RA8875_BLACK);
+        noteMapMark (minfo_b.x, minfo_b.y, minfo_b.w, minfo_b.h + IB_LINEDY);    // drawIB_WX() can print one line below
+    }
     drew_menu = draw_info;
 
     // mark map spot if any
@@ -825,6 +851,7 @@ void drawInfoBox()
         names_w = getTextWidth (storm_pane_label);
         tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
         tft.print (storm_pane_label);
+        noteNamesBar (names_y, names_w);
         was_city = true;
     }
 
@@ -837,6 +864,7 @@ void drawInfoBox()
         names_w = getTextWidth (launch_pane_label);
         tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
         tft.print (launch_pane_label);
+        noteNamesBar (names_y, names_w);
         was_city = true;
     }
 
@@ -853,6 +881,7 @@ void drawInfoBox()
         names_w = getTextWidth (hamsat_pane_label);
         tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
         tft.print (hamsat_pane_label);
+        noteNamesBar (names_y, names_w);
         was_city = true;
     }
 
@@ -865,6 +894,7 @@ void drawInfoBox()
         names_w = getTextWidth (net_info.name);
         tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
         tft.print (net_info.name);
+        noteNamesBar (names_y, names_w);
         was_city = true;
     }
 
@@ -876,6 +906,7 @@ void drawInfoBox()
         names_w = getTextWidth (mesh_info.name);
         tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
         tft.print (mesh_info.name);
+        noteNamesBar (names_y, names_w);
         was_city = true;
     }
 
@@ -918,16 +949,20 @@ void drawInfoBox()
         const char *launch_label = storm_label ? NULL : getLaunchHoverLabel (ll);
         if (storm_label) {
             tft.fillCircle (ms.x, ms.y, CDOT_R, RA8875_RED);
+            noteDot (ms, CDOT_R);
             names_w = getTextWidth (storm_label);
             tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
             tft.print (storm_label);
+            noteNamesBar (names_y, names_w);
             was_city = true;
         } else if (launch_label) {
             // cursor is over a launch-site marker: name it in the bar
             tft.fillCircle (ms.x, ms.y, CDOT_R, RA8875_RED);
+            noteDot (ms, CDOT_R);
             names_w = getTextWidth (launch_label);
             tft.setCursor (map_b.x + (map_b.w - names_w)/2, names_y + 3);
             tft.print (launch_label);
+            noteNamesBar (names_y, names_w);
             was_city = true;
         } else {
             // move ll to city and draw if interested

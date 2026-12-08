@@ -42,8 +42,14 @@ static SCoord moremap_s;                        // drawMoreEarth() scanning loca
 static bool moremap_active;                     // whether a map sweep is currently in progress
 static uint32_t moremap_generation;             // incremented whenever a new sweep is explicitly scheduled
 static uint32_t next_redraw_ms;                 // next periodic redraw deadline once a sweep completes
-static bool mm_p;                              // mouse moved during a map sweep; redraw again when done
 static uint32_t mm_ms;                         // throttle mouse-driven city hover redraws
+static bool mm_hover;                          // mouse moved; move the hover marks when mm_ms allows
+static bool map_marks_now;                     // a mark needs restoring before the hover marks are right
+#define MAX_MAP_MARKS 8                        // more get merged into the last one
+static SBox map_marks[MAX_MAP_MARKS];          // where drawInfoBox() drew over the map, not yet restored
+static int n_map_marks;
+static void restoreMapPixels (const SBox &box);
+static void drawMapOverlays (void);
 static bool mp_a;                              // map popup menu currently running
 static bool mv_a;                              // map view menu currently running
 #define EARTH_REDRAW_INTERVAL_MS 30000U         // redraw slow-changing map overlays at a conservative cadence
@@ -101,6 +107,14 @@ bool mapSweepActive (void)
  */
 void redrawMapBox (const SBox &box)
 {
+    restoreMapPixels (box);
+    drawMapOverlays();
+}
+
+/* repaint just the base map within box, wiping any overlays there; caller then calls drawMapOverlays().
+ */
+static void restoreMapPixels (const SBox &box)
+{
     for (uint16_t y = box.y; y < box.y + box.h; y++)
         for (uint16_t x = box.x; x < box.x + box.w; x++)
             drawMapCoord (x, y);
@@ -108,9 +122,15 @@ void redrawMapBox (const SBox &box)
     // any NCDXF beacon wholly inside box was just wiped; don't let updateBeacons() "erase" it again
     beaconsMapRepainted (&box);
 
+    if (core_map != CM_USER && mapgrid_choice == MAPGRID_NATZ)
+        drawNATZFill (&box);                    // only the pixels just restored
+}
+
+/* draw everything that goes on top of the base map, as a full sweep does when it finishes.
+ */
+static void drawMapOverlays (void)
+{
     if (core_map != CM_USER) {
-        if (mapgrid_choice == MAPGRID_NATZ)
-            drawNATZFill (&box);                // only the pixels just restored
         drawMapGrid();
         drawSatPathAndFoot();
         if (waiting4DXPath())
@@ -135,20 +155,63 @@ void redrawMapBox (const SBox &box)
 
 
 
-void mm_redraw (void)
+/* note that drawInfoBox() drew over the map within the given box, so updateMapHover() can restore it.
+ */
+void noteMapMark (int x, int y, int w, int h, bool now)
 {
-    uint32_t now_ms = millis();
+    if (now)
+        map_marks_now = true;
 
-    // City hover is cursor-driven. Do not restart an active progressive map sweep;
-    // remember that another sweep is needed and start it as soon as the current one finishes.
-    if (now_ms - mm_ms < 33U || moremap_active) {
-        mm_p = true;
+    // clip to the map: marks near an edge can overhang it
+    int x0 = std::max (x, (int)map_b.x);
+    int y0 = std::max (y, (int)map_b.y);
+    int x1 = std::min (x + w, map_b.x + map_b.w);
+    int y1 = std::min (y + h, map_b.y + map_b.h);
+    if (x0 >= x1 || y0 >= y1)
+        return;
+    SBox b = {(uint16_t)x0, (uint16_t)y0, (uint16_t)(x1-x0), (uint16_t)(y1-y0)};
+
+    // drawInfoBox() often redraws the same marks
+    for (int i = 0; i < n_map_marks; i++)
+        if (map_marks[i].x == b.x && map_marks[i].y == b.y && map_marks[i].w == b.w && map_marks[i].h == b.h)
+            return;
+
+    // full: grow the last one to cover this too
+    if (n_map_marks == MAX_MAP_MARKS) {
+        SBox &l = map_marks[MAX_MAP_MARKS-1];
+        int lx1 = std::max (l.x + l.w, x1), ly1 = std::max (l.y + l.h, y1);
+        l.x = std::min ((int)l.x, x0);
+        l.y = std::min ((int)l.y, y0);
+        l.w = lx1 - l.x;
+        l.h = ly1 - l.y;
         return;
     }
 
-    mm_p = false;
-    scheduleMapRedraw();
-    mm_ms = now_ms;
+    map_marks[n_map_marks++] = b;
+}
+
+/* move the cursor-driven hover marks: repaint the map under just the old ones, then the overlays,
+ * which draw the new ones. far cheaper than a full sweep, which recomputes every map pixel.
+ */
+static void updateMapHover (void)
+{
+    // a second pass when drawInfoBox() left a mark that must go now, eg the old time zone outline
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < n_map_marks; i++)
+            restoreMapPixels (map_marks[i]);
+        n_map_marks = 0;
+        map_marks_now = false;
+        drawMapOverlays();
+        if (!map_marks_now)
+            break;
+    }
+}
+
+/* the mouse moved over the map or left it: move the hover marks soon, see updateMapHover().
+ */
+void mm_redraw (void)
+{
+    mm_hover = true;
 }
 
 bool mm_up (void)
@@ -1355,15 +1418,22 @@ void drawMoreEarth()
         }
     }
 
+    // fine during a sweep too: rows not yet swept get overlays again when it finishes
+    if ((mm_hover || map_marks_now) && millis() - mm_ms >= 33U) {
+        mm_hover = false;
+        mm_ms = millis();
+        if (mainpage_up && !mm_up())
+            updateMapHover();
+    }
+
     if (!moremap_active) {
         uint32_t now_ms = millis();
-        bool mm_due = mm_p && now_ms - mm_ms >= 33U;
         bool map_due = (int32_t)(now_ms - next_redraw_ms) >= 0;
 
         // Only consume deferred overlays while the map is stable. If a redraw is
         // due now, leave them pending so the fresh map does not immediately paint
         // over them before the end-of-sweep handlers run.
-        if (!mm_due && !map_due) {
+        if (!map_due) {
             if (mapmenu_pending) {
                 drawMapMenu();
                 mapmenu_pending = false;
@@ -1375,10 +1445,6 @@ void drawMoreEarth()
             return;
         }
 
-        if (mm_due) {
-            mm_p = false;
-            mm_ms = now_ms;
-        }
         updateCircumstances();
         scheduleMapRedraw();
     }
@@ -1449,11 +1515,6 @@ void drawMoreEarth()
         // otherwise stop here and wait until the next periodic or explicit redraw request.
         moremap_active = false;
 
-        if (mm_p) {
-            mm_p = false;
-            mm_ms = millis();
-            scheduleMapRedraw();
-        }
         next_redraw_ms = millis() + EARTH_REDRAW_INTERVAL_MS;
 
     // #define TIME_MAP_DRAW                             // RBF
