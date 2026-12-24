@@ -28,7 +28,7 @@ jobs:
   compile:
     # A manual upload skips this: it already ran on the push, and each job waits for a scarce Mac.
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.upload) }}
-    runs-on: macos-15
+    runs-on: macos-15-intel     # temporary: GitHub had no Apple Silicon Macs free
     timeout-minutes: 100
     env:
       HC_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'org.example.hamclock' }}
@@ -188,7 +188,7 @@ jobs:
     needs: compile
     # !cancelled() lets it run when compile was skipped. Not just != 'failure': a compile no Mac picked up is 'cancelled'.
     if: ${{ !cancelled() && (needs.compile.result == 'success' || needs.compile.result == 'skipped') && (startsWith(github.ref, 'refs/tags/ios-v') || (github.event_name == 'workflow_dispatch' && inputs.upload)) }}
-    runs-on: macos-15
+    runs-on: macos-15-intel     # temporary: GitHub had no Apple Silicon Macs free
     timeout-minutes: 100
     env:
       HC_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
