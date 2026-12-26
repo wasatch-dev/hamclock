@@ -1,7 +1,9 @@
 /* what engine_unix.c needs to ask Windows. kept apart because Windows and Unix headers do not mix well.
  */
 
+#define _WIN32_WINNT 0x0A00
 #include <windows.h>
+#include <commdlg.h>
 #include <iptypes.h>
 extern DWORD WINAPI GetAdaptersInfo (PIP_ADAPTER_INFO, PULONG);
 extern DWORD WINAPI GetNetworkParams (PFIXED_INFO, PULONG);
@@ -90,6 +92,27 @@ void winVersion (char *s, int len)
     v.dwOSVersionInfoSize = sizeof(v);
     if (get && get (&v) == 0 && len >= 50)
         wsprintfA (s, "Windows %lu.%lu build %lu", v.dwMajorVersion, v.dwMinorVersion, v.dwBuildNumber);
+}
+
+/* ask for a log with the Windows Open dialog. return whether one was chosen, its path as UTF-8
+ */
+int winPickADIF (char *path, int len)
+{
+    WCHAR w[1000] = L"";
+    OPENFILENAMEW o = {0};
+    o.lStructSize = sizeof(o);
+    o.hwndOwner = GetForegroundWindow();                // HamClock's own window was just clicked: stay in front of it
+    o.lpstrFilter = L"ADIF logs (*.adi, *.adif)\0*.adi;*.adif\0All files\0*.*\0";
+    o.lpstrFile = w;
+    o.nMaxFile = sizeof(w)/sizeof(w[0]);
+    o.lpstrTitle = L"Choose your ADIF log";
+    o.Flags = OFN_EXPLORER|OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_HIDEREADONLY|OFN_NOCHANGEDIR;
+
+    // sharp on any display
+    DPI_AWARENESS_CONTEXT was = SetThreadDpiAwarenessContext (DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    int ok = GetOpenFileNameW (&o) && WideCharToMultiByte (CP_UTF8, 0, w, -1, path, len, NULL, NULL) > 0;
+    SetThreadDpiAwarenessContext (was);
+    return (ok);
 }
 
 void *winRuntime (const char *name)

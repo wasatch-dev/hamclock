@@ -67,7 +67,8 @@ HamClock's Setup.
 - **gpsd** runs on another computer: give its name or address.
 - **A GPS on a COM port**: use NMEA with the port's name as the file, for example `COM3`. Device Manager lists it
   under Ports (COM & LPT).
-- **ADIF log**: an ordinary path works, such as `C:\Users\me\Documents\log.adi`.
+- **ADIF log**: click the file in Setup to choose it. If its path is too long for HamClock, or has spaces, Setup shows
+  `@PC:` and the file's name. From another computer or a phone, type a path such as `C:\Users\me\log.adi` instead.
 - **Satellite alerts and Meshtastic** use `curl.exe`, which is part of Windows.
 
 What HamClock does through a Raspberry Pi's pins isn't available: GPIO, KX3 control and I2C sensors.

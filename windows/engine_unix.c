@@ -15,12 +15,20 @@
 #include <arpa/inet.h>
 #include <net/if.h>
 #include <ifaddrs.h>
+#include <stdbool.h>
 
 extern int winGateway (char *s, int len);               // see engine_windows.c
 extern int winDNS (char *s, int len);
 extern void winVersion (char *s, int len);
 extern int winAddrs (char ip[][16], char mask[][16], int max);
+extern int winPickADIF (char *path, int len);
 extern void *winRuntime (const char *name);             // address of the runtime's own version of a function
+
+/* HamClock's Setup calls this to choose a log, see ArduinoLib/Arduino.h
+ */
+extern bool (*hamclock_pick_adif_hook) (char *path, size_t path_len);
+static bool pickADIF (char *path, size_t path_len) { return (winPickADIF (path, (int)path_len)); }
+static void __attribute__((constructor)) setHooks (void) { hamclock_pick_adif_hook = pickADIF; }
 
 static int starts (const char *s, const char *w) { return (!strncmp (s, w, strlen(w))); }
 

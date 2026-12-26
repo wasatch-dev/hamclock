@@ -87,7 +87,7 @@ EOF
     gcc -O2 -Wall -Wextra -c -o build/engine_windows.o engine_windows.c
     windres -I build engine.rc -O coff -o build/engine_res.o
     link="-LArduinoLib -LwsServer -Lzlib-hc -pthread -s"
-    link="$link ../../engine_unix.o ../../engine_windows.o ../../engine_res.o -liphlpapi"
+    link="$link ../../engine_unix.o ../../engine_windows.o ../../engine_res.o -liphlpapi -lcomdlg32"
     for size in $sizes; do
         echo "== HamClock $size"
         mkdir -p build/$size

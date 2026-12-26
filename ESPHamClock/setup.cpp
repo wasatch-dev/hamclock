@@ -5162,6 +5162,32 @@ static void initSetup()
 }
 
 
+/* choose the ADIF file with the computer's own file picker, if it has one. it opens on this computer's screen so
+ * don't if the user is at another one, they can still type.
+ */
+static void pickADIFFile()
+{
+    if (!hamclock_pick_adif_hook || isRemoteTouch())
+        return;
+
+    // focus first so it shows while the picker is open
+    StringPrompt *sp = &string_pr[ADIFFN_SPR];
+    eraseCursor ();
+    setFocus (sp, NULL);
+    drawCursor ();
+
+    char fn[NV_ADIFFN_LEN];
+    if (pickADIFFilename (fn, sizeof(fn))) {
+        eraseSPValue (sp);
+        strcpy (sp->v_str, fn);
+        sp->v_ci = strlen (fn);
+        drawSPValue (sp);
+        drawCursor ();
+    }
+
+    drainTouch();
+}
+
 /* return whether user wants to run setup.
  */ 
 static bool askRun()
@@ -5563,9 +5589,11 @@ static void runSetup()
             else if (bp == &bool_pr[ADIFSET_BPR]) {
                 // show/hide ADIF file name beside Yes/No, which engageBoolTap() already drew.
                 // N.B. Yes must stay visible: it's what's tapped to turn ADIF off again
-                if (bp->state)
+                if (bp->state) {
                     drawSPPromptValue (&string_pr[ADIFFN_SPR]);
-                else
+                    if (adif_fn[0] == '\0')
+                        pickADIFFile();
+                } else
                     eraseSPPromptValue (&string_pr[ADIFFN_SPR]);
             }
 
@@ -5779,6 +5807,9 @@ static void runSetup()
                 setFocus (sp, NULL);
                 drawCursor ();
             }
+
+            if (sp == &string_pr[ADIFFN_SPR])
+                pickADIFFile();
         }
 
     } while (!(ui.kb_char == CHAR_CR || ui.kb_char == CHAR_NL) || !validateStringPrompts(true));

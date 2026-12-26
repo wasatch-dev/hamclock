@@ -112,6 +112,7 @@ Section "Uninstall"
 
     ; only what was installed
     Delete "$DESKTOP\HamClock.lnk"
+    System::Call 'shell32::SHChangeNotify(i 4, i 5, w "$DESKTOP\HamClock.lnk", p 0)'     ; have the desktop show it's gone
     Delete "$SMPROGRAMS\HamClock\HamClock.lnk"
     Delete "$SMPROGRAMS\HamClock\HamClock Settings.lnk"
     RMDir "$SMPROGRAMS\HamClock"

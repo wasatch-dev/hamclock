@@ -20,7 +20,9 @@ char live_html[] =  R"_raw_html_(
 
     <title>
         HamClock)_raw_html_"
-#ifndef __CYGWIN__                      // on Windows this is the title of the program's own window
+#ifdef __CYGWIN__                       // on Windows this is the title of the program's own window
+        " for Windows"
+#else
         " Live!"
 #endif
         R"_raw_html_(

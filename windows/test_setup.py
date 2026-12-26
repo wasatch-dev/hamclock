@@ -6,7 +6,7 @@ Installs it, runs HamClock at every size, checks its links to other programs wit
 HamClock.exe, installs again over a running copy, then uninstalls. Needs no outside servers. Won't run if HamClock is
 already on this PC, because it would remove it."""
 
-import os, re, shutil, socket, subprocess, sys, time
+import ctypes, os, re, shutil, socket, struct, subprocess, sys, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STANDINS = os.path.join(REPO, 'wasm', 'test')                       # its tests work with any HamClock
@@ -22,6 +22,7 @@ DATA = os.path.join(os.environ['LOCALAPPDATA'], 'HamClock')         # settings a
 BIN = os.path.join(APP, 'engine', 'usr', 'bin')
 EXE = os.path.join(APP, 'HamClock.exe')
 ENV = dict(os.environ, PATH=BIN + ';' + os.path.join(os.environ['SystemRoot'], 'System32'))     # as HamClock.exe does
+ICON = os.path.join(os.environ['USERPROFILE'], 'Desktop', 'HamClock.lnk')
 SIZES = (800, 480), (1600, 960), (2400, 1440), (3200, 1920)
 started = []                                                        # to stop if something goes wrong
 
@@ -59,20 +60,20 @@ def live(port):
         return False
 
 
-def run_engine(w, h, name, backend, **settings):
-    """Start HamClock itself, without HamClock.exe. It has a call and a place already, so it doesn't open its Setup
-    page, and it gets the time from this PC. Return its process, its RESTful API and where its log is"""
+def run_engine(w, h, name, backend, setup=False, **settings):
+    """Start HamClock itself, without HamClock.exe. It has a call and a place already, so it only opens its Setup
+    page if asked to, and it gets the time from this PC. Return its process, its RESTful API and where its log is"""
     folder = os.path.join(DATA, name)
     os.makedirs(folder)
     with open(os.path.join(folder, 'eeprom'), 'w', newline='\n') as f:
         f.write(eeprom_text({'NV_NTPSET': 2, **settings}))
     unix = '/' + folder[0].lower() + folder[2:].replace('\\', '/')
     with open(os.path.join(folder, 'output.txt'), 'w') as out:
-        engine = start(os.path.join(BIN, 'hamclock-web-%dx%d.exe' % (w, h)), '-k', '-b', backend, '-d', unix,
+        engine = start(os.path.join(BIN, 'hamclock-web-%dx%d.exe' % (w, h)), '-u' if setup else '-k', '-b', backend, '-d', unix,
                        '-e', '18080', '-w', '18081', '-r', '18082',
                        env=ENV, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
     log = os.path.join(folder, 'diagnostic-log.txt')
-    wait_for('HamClock', lambda: 'Starting Arduino loop()' in read(log), 120)
+    wait_for('HamClock', lambda: ('Setup: running' if setup else 'Starting Arduino loop()') in read(log), 120)
     return engine, HamClock('http://127.0.0.1:18080'), log
 
 
@@ -120,9 +121,55 @@ def test_links(backend):
     stop_engine(engine, hc)
 
 
+def live_tap(*taps):
+    """Tap these places on Live Web, as its page does. Setup doesn't take taps from the RESTful API"""
+    with socket.create_connection(('127.0.0.1', 18081), 10) as s:
+        s.sendall(b'GET / HTTP/1.1\r\nHost: 127.0.0.1:18081\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+                  b'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n')
+        assert b' 101 ' in s.recv(1000)
+        for x, y in taps:
+            msg = b'set_touch?x=%d&y=%d&button=0' % (x, y)
+            s.sendall(struct.pack('BB4x', 0x81, 0x80 | len(msg)) + msg)     # masked with 0
+            time.sleep(1)
+
+
+def test_picker(backend):
+    """Choose an ADIF log in Setup with the Windows Open dialog"""
+    log_path = os.path.join(DATA, 'a folder with quite a long name', 'My station log.adi')
+    os.makedirs(os.path.dirname(log_path))
+    with open(log_path, 'w') as f:
+        f.write('<EOH>\n<CALL:6>JA1ABC <QSO_DATE:8>20260101 <TIME_ON:4>0000 <BAND:3>20m <FREQ:6>14.074 <MODE:3>FT8 '
+                '<GRIDSQUARE:4>PM95 <EOR>\n')
+    engine, hc, log = run_engine(800, 480, 'test-picker', backend, setup=True)
+    live_tap((770, 17), (770, 17), (130, 148))              # next page twice, then ADIF? Yes
+
+    user32 = ctypes.WinDLL('user32')
+    user32.FindWindowW.restype = user32.GetDlgItem.restype = ctypes.c_void_p
+    user32.GetDlgItem.argtypes = ctypes.c_void_p, ctypes.c_int
+    user32.SendMessageW.argtypes = ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_wchar_p
+    user32.PostMessageW.argtypes = ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t
+
+    def dialog():
+        return user32.FindWindowW('#32770', 'Choose your ADIF log')
+    wait_for('the Open dialog', dialog, 30)
+    time.sleep(2)
+    user32.SendMessageW(user32.GetDlgItem(dialog(), 0x47c), 0x0c, 0, log_path)      # WM_SETTEXT to the file name
+    user32.PostMessageW(dialog(), 0x111, 1, 0)                                      # WM_COMMAND IDOK
+    wait_for('the Open dialog to close', lambda: not dialog(), 30)
+
+    live_tap((735, 418))                                    # Done
+    wait_for('HamClock', lambda: 'Starting Arduino loop()' in read(log), 120)
+    assert re.search(r'file: = @PC:My_station_log\.adi\s', read(log)), 'Setup did not get the log'
+    wait_ready(hc)
+    hc.set_pane(1, 'ADIF')
+    wait_for('the log', lambda: re.search(r'^ADIF_qsos +1\s', hc.text('/get_adif.txt'), re.M), 30)
+    stop_engine(engine, hc)
+
+
 def test(backend, version):
     print('install')
     run(SETUP, '/S')
+    assert os.path.exists(ICON)
 
     # some panes run curl, which comes with Windows, by way of the sh that comes with HamClock
     curl = subprocess.run([os.path.join(BIN, 'sh.exe'), '-c', 'exec /bin/sh -c "curl --version"'], env=ENV,
@@ -140,6 +187,9 @@ def test(backend, version):
 
     print('rig, rotator, GPS, WSJT-X and curl')
     test_links(backend)
+
+    print('choose an ADIF log in Setup')
+    test_picker(backend)
 
     print('start HamClock.exe, start it again, quit')
     with open(os.path.join(DATA, 'HamClock.ini'), 'w') as ini:
@@ -160,6 +210,7 @@ def test(backend, version):
     print('uninstall')
     run(os.path.join(APP, 'uninstall.exe'), '/S')           # returns early, a copy of it does the work
     wait_for('uninstall', lambda: not os.path.exists(APP))
+    assert not os.path.exists(ICON), 'the desktop icon is still there'
     assert os.path.exists(os.path.join(DATA, 'HamClock.ini')), 'settings were not kept'
 
 

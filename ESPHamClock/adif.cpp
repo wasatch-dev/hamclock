@@ -201,11 +201,91 @@ static void uploadPath (char *buf, size_t buf_len)
     snprintf (buf, buf_len, "%s/%s", our_dir.c_str(), ADIF_UPLOAD_FILE);
 }
 
-/* expand the saved ADIF file name into a path we can open: the upload token, else with env variables expanded.
+/* a log chosen with the file picker can have a path that is too long for NV_ADIFFN_LEN or has blanks. then the
+ * settings just get this token followed by its name, and its path is added to this file in our_dir.
+ */
+#define ADIF_PICKED_TOKEN       "@PC:"
+#define ADIF_PICKED_FILE        "adif-picked.txt"
+
+/* make the short name for the given picked path
+ */
+static void pickedName (const char *path, char *fn, size_t fn_len)
+{
+    const char *base = path;
+    for (const char *p = path; *p; p++)
+        if (*p == '/' || *p == '\\')
+            base = p + 1;
+    snprintf (fn, fn_len, "%s%s", ADIF_PICKED_TOKEN, base);
+    for (char *p = fn; *p; p++)
+        if (!isgraph ((unsigned char)*p))
+            *p = '_';
+}
+
+/* find the latest picked path with the given short name
+ */
+static bool pickedPath (const char *fn, char *path, size_t path_len)
+{
+    std::string list = our_dir + ADIF_PICKED_FILE;
+    FILE *fp = fopen (list.c_str(), "r");
+    if (!fp)
+        return (false);
+    bool found = false;
+    char line[1000];
+    while (fgets (line, sizeof(line), fp)) {
+        line[strcspn (line, "\n")] = '\0';
+        char name[NV_ADIFFN_LEN];
+        pickedName (line, name, sizeof(name));
+        if (strcmp (name, fn) == 0) {
+            snprintf (path, path_len, "%s", line);
+            found = true;
+        }
+    }
+    fclose (fp);
+    return (found);
+}
+
+/* let the user pick a log with the computer's own file picker.
+ * return true with the name to save in the settings, else false if there is no picker or nothing was picked.
+ */
+bool pickADIFFilename (char *fn, size_t fn_len)
+{
+    char path[1000];
+    if (!hamclock_pick_adif_hook || !hamclock_pick_adif_hook (path, sizeof(path)))
+        return (false);
+
+    // use the path itself if we can. $ and ~ would be expanded
+    bool simple = strlen (path) < fn_len && !strpbrk (path, "$~");
+    for (const char *p = path; *p; p++)
+        if (!isgraph ((unsigned char)*p))
+            simple = false;
+    if (simple) {
+        snprintf (fn, fn_len, "%s", path);
+    } else {
+        pickedName (path, fn, fn_len);
+        char prior[1000];
+        if (!pickedPath (fn, prior, sizeof(prior)) || strcmp (prior, path) != 0) {
+            std::string list = our_dir + ADIF_PICKED_FILE;
+            FILE *fp = fopen (list.c_str(), "a");
+            if (!fp) {
+                Serial.printf ("ADIF: %s: %s\n", list.c_str(), strerror(errno));
+                return (false);
+            }
+            fprintf (fp, "%s\n", path);
+            fclose (fp);
+        }
+    }
+    Serial.printf ("ADIF: picked %s as %s\n", path, fn);
+    return (true);
+}
+
+/* expand the saved ADIF file name into a path we can open: the upload token, a picked file, else with env
+ * variables expanded.
  * return whether ok.
  */
 static bool adifFullPath (const char *fn, char *path, size_t path_len)
 {
+    if (strncmp (fn, ADIF_PICKED_TOKEN, strlen(ADIF_PICKED_TOKEN)) == 0)
+        return (pickedPath (fn, path, path_len));
     if (strcmp (fn, ADIF_UPLOAD_TOKEN) == 0) {
         uploadPath (path, path_len);
         return (true);

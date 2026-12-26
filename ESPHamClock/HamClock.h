@@ -1058,6 +1058,7 @@ extern void freshenADIFFile (void);
 extern void drawADIFPane (const SBox &box, const char *filename);
 extern bool getClosestADIFSpot (LatLong &ll, DXSpot *sp, LatLong *llp);
 extern bool checkADIFFilename (const char *fn, Message &ynot);
+extern bool pickADIFFilename (char *fn, size_t fn_len);
 extern bool getADIFPaneSpot (const SCoord &ms, DXSpot *dxs, LatLong *ll);
 extern bool onADIFList (const DXSpot &spot, bool chk_dxcc, bool chk_grid, bool chk_pref, bool chk_band);
 
@@ -2097,6 +2098,7 @@ extern void openLiveWebURLEmbedded (const char *url);
 extern bool takeLiveWebURL (char *buf, size_t buf_len);
 extern void requestLiveWebPaste (void);
 extern bool isLiveWebTouch (void);
+extern bool isRemoteTouch (void);
 extern void setLiveWebKbNav (bool on);
 
 

@@ -80,6 +80,7 @@ extern unsigned hamclock_run_count;
 extern void (*hamclock_exit_hook) (void);
 extern void (*hamclock_open_url_hook) (const char *url);
 extern bool (*hamclock_get_clipboard_hook) (char *buf, size_t buf_len);
+extern bool (*hamclock_pick_adif_hook) (char *path, size_t path_len);     // ask user for a log, false if none
 extern bool (*hamclock_ip_str_hook) (bool backend, char *buf, size_t buf_len);
 extern bool (*hamclock_connect_http_hook) (const char *cmd, int *read_fd);
 
