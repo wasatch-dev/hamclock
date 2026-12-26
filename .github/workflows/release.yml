@@ -443,6 +443,7 @@ jobs:
             )
             if [ -n "$BROWSER" ]; then
               printf '\n### Browser & Windows\n%s\n' "$BROWSER"
+              printf '\n[Code signing policy](https://github.com/%s#code-signing-policy)\n' "$REPO"
             fi
 
             LINUX=$(
