@@ -3,7 +3,7 @@ name: Windows installer
 on:
   push:
     branches:
-      - main
+      - windows-sign-try
     paths:
       - 'ESPHamClock/**'
       - 'windows/**'
@@ -36,10 +36,10 @@ jobs:
   windows:
     name: HamClock-Setup.exe
     runs-on: windows-latest
-    timeout-minutes: ${{ inputs.tag != '' && 350 || 90 }}
+    timeout-minutes: ${{ true && 350 || 90 }}
     env:
       # only releases, and only once signing is set up, see windows/README.md
-      SIGN: ${{ inputs.tag != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      SIGN: ${{ true && true }}
     defaults:
       run:
         shell: msys2 {0}
@@ -62,9 +62,9 @@ jobs:
 
       - name: Set version
         id: version
-        if: ${{ inputs.tag != '' }}
+        if: ${{ true }}
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: v4.35b01.0
         run: |
           HC_TAG="${TAG%.*}"
           HC_TAG="${HC_TAG#[vV]}"
@@ -77,7 +77,7 @@ jobs:
 
       - name: Build
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: v4.35b01.0
         run: bash windows/build.sh
 
       # installs it, runs HamClock at every size, checks its links to other programs, updates it and uninstalls it
@@ -99,19 +99,23 @@ jobs:
 
       - name: Sign the programs
         if: ${{ env.SIGN == 'true' }}
-        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: hamclock
-          signing-policy-slug: release-signing
-          artifact-configuration-slug: programs
-          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
-          parameters: |
-            version: ${{ toJSON(steps.version.outputs.version) }}
-          # someone has to approve it
-          wait-for-completion-timeout-in-seconds: 7200
-          output-artifact-directory: windows/build/signed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.version.outputs.version }}
+        run: |
+          if ($env:VER -ne '4.35b01') { throw "version is $env:VER" }
+          gh api repos/$env:GITHUB_REPOSITORY/actions/artifacts/${{ steps.programs.outputs.artifact-id }}/zip > x.zip
+          Expand-Archive x.zip windows/build/signed; Remove-Item x.zip
+          $c = Get-ChildItem Cert:\LocalMachine\My | ? Subject -eq 'CN=Trial' | select -First 1
+          if (!$c) {
+            $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Trial' -CertStoreLocation Cert:\LocalMachine\My
+            Export-Certificate -Cert $c -FilePath t.cer | Out-Null
+            Import-Certificate t.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          }
+          Get-ChildItem windows/build/signed -Recurse -File | % {
+            "$($_.FullName) product=$($_.VersionInfo.ProductName)/$($_.VersionInfo.ProductVersion)"
+            Set-AuthenticodeSignature -FilePath $_.FullName -Certificate $c -HashAlgorithm SHA256 | Out-Null }
 
       - name: Pack the signed programs
         if: ${{ env.SIGN == 'true' }}
@@ -130,19 +134,23 @@ jobs:
 
       - name: Sign the installer
         if: ${{ env.SIGN == 'true' }}
-        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: hamclock
-          signing-policy-slug: release-signing
-          artifact-configuration-slug: installer
-          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
-          parameters: |
-            version: ${{ toJSON(steps.version.outputs.version) }}
-          # someone has to approve it
-          wait-for-completion-timeout-in-seconds: 7200
-          output-artifact-directory: windows/dist/signed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.version.outputs.version }}
+        run: |
+          if ($env:VER -ne '4.35b01') { throw "version is $env:VER" }
+          gh api repos/$env:GITHUB_REPOSITORY/actions/artifacts/${{ steps.installer.outputs.artifact-id }}/zip > x.zip
+          Expand-Archive x.zip windows/dist/signed; Remove-Item x.zip
+          $c = Get-ChildItem Cert:\LocalMachine\My | ? Subject -eq 'CN=Trial' | select -First 1
+          if (!$c) {
+            $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Trial' -CertStoreLocation Cert:\LocalMachine\My
+            Export-Certificate -Cert $c -FilePath t.cer | Out-Null
+            Import-Certificate t.cer -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          }
+          Get-ChildItem windows/dist/signed -Recurse -File | % {
+            "$($_.FullName) product=$($_.VersionInfo.ProductName)/$($_.VersionInfo.ProductVersion)"
+            Set-AuthenticodeSignature -FilePath $_.FullName -Certificate $c -HashAlgorithm SHA256 | Out-Null }
 
       - name: Check the signatures and test again
         if: ${{ env.SIGN == 'true' }}
