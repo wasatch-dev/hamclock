@@ -45,6 +45,7 @@ const int liveweb_maxmax = MAX_CLIENTS-1;               // max max for -help
 
 // record client and possible URL for it to display.
 static ws_cli_conn_t *lastest_ws_touch_client;          // most recent client performing set_touch
+static volatile bool ws_input_remote;                   // whether latest touch or char came from another computer
 static char *liveweb_openurl;                           // malloced url to attempt to open, else NULL
 static bool liveweb_openurl_embed;                       // true if liveweb_openurl should be shown
                                                           // in the in-page overlay instead of a new tab
@@ -652,6 +653,7 @@ static void setLiveChar (ws_cli_conn_t *client, char args[], size_t args_len)
             // record this client as the latest active client for URL opening and mark live touch
             pthread_mutex_lock (&lw_url_lock);
             lastest_ws_touch_client = client;
+            ws_input_remote = strcmp (client->ip, "127.0.0.1") != 0;
             pthread_mutex_unlock (&lw_url_lock);
             cur_touch_live = true;
             wifi_kb_live = true;
@@ -716,6 +718,7 @@ static void setLiveTouch (ws_cli_conn_t *client, char args[], size_t args_len)
             // record this client as the latest to do a touch
             pthread_mutex_lock (&lw_url_lock);
             lastest_ws_touch_client = client;
+            ws_input_remote = strcmp (client->ip, "127.0.0.1") != 0;
             pthread_mutex_unlock (&lw_url_lock);
 
             Serial.printf ("LIVE: set_touch %d %d with %d\n", wifi_tt_s.x, wifi_tt_s.y, button);
@@ -1172,4 +1175,11 @@ void requestLiveWebPaste (void)
 bool isLiveWebTouch (void)
 {
     return (cur_touch_live);
+}
+
+/* return whether the current touch or char came from a Live Web client on another computer
+ */
+bool isRemoteTouch (void)
+{
+    return (cur_touch_live && ws_input_remote);
 }

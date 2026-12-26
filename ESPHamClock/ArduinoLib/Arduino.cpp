@@ -31,6 +31,7 @@ unsigned hamclock_run_count;                    // see Arduino.h
 void (*hamclock_exit_hook) (void);              // see Arduino.h
 void (*hamclock_open_url_hook) (const char *url); // see Arduino.h
 bool (*hamclock_get_clipboard_hook) (char *buf, size_t buf_len); // see Arduino.h
+bool (*hamclock_pick_adif_hook) (char *path, size_t path_len); // see Arduino.h
 bool (*hamclock_ip_str_hook) (bool backend, char *buf, size_t buf_len); // see Arduino.h
 bool (*hamclock_connect_http_hook) (const char *cmd, int *read_fd); // see Arduino.h
 std::string our_dir;            // our storage directory, including trailing /

@@ -16,12 +16,13 @@ OutFile "dist\HamClock-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\HamClock"
 RequestExecutionLevel user
 ManifestDPIAware true
-SetCompressor /SOLID lzma
+SetCompressor zlib                      ; virus scanners can look inside this more easily than solid lzma
 BrandingText "HamClock ${VERSION} for Windows"
 
 VIProductVersion "${VERSION_NUMBERS}"
 VIFileVersion "${VERSION_NUMBERS}"
 VIAddVersionKey "ProductName" "HamClock"
+VIAddVersionKey "CompanyName" "Open HamClock"
 VIAddVersionKey "FileDescription" "HamClock Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
@@ -95,7 +96,7 @@ Section "HamClock"
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKCU "${UNKEY}" "DisplayName" "HamClock"
     WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${UNKEY}" "Publisher" "${PUBLISHER}"
+    WriteRegStr HKCU "${UNKEY}" "Publisher" "Open HamClock"
     WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\HamClock.exe"
     WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
@@ -112,9 +113,11 @@ Section "Uninstall"
 
     ; only what was installed
     Delete "$DESKTOP\HamClock.lnk"
+    System::Call 'shell32::SHChangeNotify(i 4, i 5, w "$DESKTOP\HamClock.lnk", p 0)'     ; have the desktop show it's gone
     Delete "$SMPROGRAMS\HamClock\HamClock.lnk"
     Delete "$SMPROGRAMS\HamClock\HamClock Settings.lnk"
     RMDir "$SMPROGRAMS\HamClock"
+    Delete "$INSTDIR\engine\usr\bin\hamclock-web.exe"          ; made by HamClock.exe
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-800x480.exe"
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-1600x960.exe"
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-2400x1440.exe"

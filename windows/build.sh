@@ -67,7 +67,6 @@ tag=${TAG:-}
 patch=${tag##*.}
 [[ "$tag" == *.*.* && "$patch" =~ ^[0-9]+$ ]] || patch=0
 numbers=${version%b*}.$((10#$beta)).$patch
-publisher=${GITHUB_REPOSITORY:-Local build}
 cat > build/version.h <<EOF
 #define VERSION         "$version"
 #define VERSION_NUMBERS ${numbers//./,}
@@ -75,25 +74,24 @@ EOF
 cat > build/version.nsh <<EOF
 !define VERSION         "$version"
 !define VERSION_NUMBERS "$numbers"
-!define PUBLISHER       "$publisher"
 EOF
 
 # HamClock at each size. NO_UPGRADE because it can't update itself here, the installer does that, and
 # VIRTUAL_MAC because there is no /sbin/ip to ask for a real one, and NO_SYSTEM_CONTROLS because it can't
-# reboot or shut down Windows
+# reboot or shut down Windows, and NO_POST_DIAGS because the log and settings hold personal data
 (
     export PATH="/usr/bin:$PATH"
     gcc -O2 -Wall -Wextra -c -o build/engine_unix.o engine_unix.c
     gcc -O2 -Wall -Wextra -c -o build/engine_windows.o engine_windows.c
     windres -I build engine.rc -O coff -o build/engine_res.o
     link="-LArduinoLib -LwsServer -Lzlib-hc -pthread -s"
-    link="$link ../../engine_unix.o ../../engine_windows.o ../../engine_res.o -liphlpapi"
+    link="$link ../../engine_unix.o ../../engine_windows.o ../../engine_res.o -liphlpapi -lcomdlg32"
     for size in $sizes; do
         echo "== HamClock $size"
         mkdir -p build/$size
         cp -Ru --preserve=timestamps $SRC build/$size/
         make -C build/$size/ESPHamClock -j"$(nproc)" hamclock-web-$size \
-            CPPFLAGS="-MMD -MP -DNO_UPGRADE -DVIRTUAL_MAC -DNO_SYSTEM_CONTROLS" LDXXFLAGS="$link"
+            CPPFLAGS="-MMD -MP -DNO_UPGRADE -DVIRTUAL_MAC -DNO_SYSTEM_CONTROLS -DNO_POST_DIAGS" LDXXFLAGS="$link"
         cp build/$size/ESPHamClock/hamclock-web-$size.exe $BIN/
     done
 )

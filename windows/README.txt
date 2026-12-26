@@ -8,6 +8,7 @@ Start it from the desktop or the Start menu. The first time, enter your call
 sign and location, then click Done.
 
 Press F11 to fill the whole screen with HamClock, and F11 again to go back.
+HamClock keeps its shape, so a wide screen has black bars at the sides.
 
 To change the screen size, choose HamClock Settings in the Start menu.
 
@@ -28,7 +29,10 @@ want other devices to show it. HamClock works on this PC either way.
 To update, just run a newer installer. Your HamClock setup is kept.
 To remove it, use Settings > Apps > Installed apps in Windows.
 
-Your HamClock setup and logs are in %LOCALAPPDATA%\HamClock
+Your HamClock setup and logs are in %LOCALAPPDATA%\HamClock\data
+  eeprom                     your setup
+  diagnostic-log.txt         the log since HamClock started
+  diagnostic-log-0.txt       the log from the time before, and so on
 
 
 What is inside
@@ -37,6 +41,9 @@ What is inside
 HamClock.exe                 starts HamClock and shows its window
 engine\usr\bin\hamclock-web-*.exe
                              HamClock itself, one for each screen size
+engine\usr\bin\hamclock-web.exe
+                             a copy of the one in use, so Windows Firewall
+                             asks about HamClock just once
 engine\usr\bin\msys-*.dll    lets a Unix program run on Windows
 engine\usr\bin\sh.exe        used by HamClock to run curl for hams.at and
                              Meshtastic

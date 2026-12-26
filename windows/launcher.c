@@ -1,7 +1,8 @@
 /* HamClock.exe: starts the HamClock engine without a console, shows it in its own window and sits in the
  * notification area so it can be opened again, changed or quit.
  *
- * the engine is the ordinary web-only HamClock, engine\usr\bin\hamclock-web-<size>.exe. its window is
+ * the engine is the ordinary web-only HamClock, engine\usr\bin\hamclock-web-<size>.exe, run as a copy named
+ * hamclock-web.exe so Windows Firewall asks about it just once, not for each size. its window is
  * live.html shown by Edge or Chrome as an app, ie, without tabs or an address bar, else in the usual browser.
  *
  *   HamClock.exe              start, or show the window if already running
@@ -262,8 +263,16 @@ static BOOL startEngine (void)
     live_port = base+1;
     ro_port = base+2;
 
-    wchar_t exe[MAX_PATH], data[MAX_PATH], udata[MAX_PATH], log[MAX_PATH], cmd[2048], path[2048];
-    swprintf (exe, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web-%ls.exe", prog_dir, cfg_size);
+    wchar_t exe[MAX_PATH], sized[MAX_PATH], data[MAX_PATH], udata[MAX_PATH], log[MAX_PATH], cmd[2048], path[2048];
+    swprintf (sized, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web-%ls.exe", prog_dir, cfg_size);
+    swprintf (exe, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web.exe", prog_dir);
+    BOOL copied = CopyFileW (sized, exe, FALSE);
+    for (int i = 0; i < 10 && !copied; i++) {           // the last one might still be letting go of it
+        Sleep (200);
+        copied = CopyFileW (sized, exe, FALSE);
+    }
+    if (!copied)
+        wcscpy (exe, sized);
     swprintf (data, MAX_PATH, L"%ls\\data", data_dir);
     CreateDirectoryW (data, NULL);
     unixPath (data, udata, MAX_PATH);
@@ -348,9 +357,33 @@ static void stopEngine (BOOL nicely)
 
 /***** window *****/
 
+static void viewProfile (wchar_t *prof)
+{
+    swprintf (prof, MAX_PATH, L"%ls\\window", data_dir);
+}
+
+/* Edge can hand our window to another copy of itself and end the one we started, so if that is gone look for
+ * whichever one now has our profile. Edge and Chrome name a hidden window after it.
+ */
 static BOOL viewAlive (void)
 {
-    return (view && WaitForSingleObject (view, 0) == WAIT_TIMEOUT);
+    if (view && WaitForSingleObject (view, 0) == WAIT_TIMEOUT)
+        return (TRUE);
+
+    wchar_t prof[MAX_PATH];
+    viewProfile (prof);
+    DWORD pid = 0;
+    HWND w = FindWindowExW (HWND_MESSAGE, NULL, L"Chrome_MessageWindow", prof);
+    if (w)
+        GetWindowThreadProcessId (w, &pid);
+    HANDLE p = pid ? OpenProcess (SYNCHRONIZE|PROCESS_TERMINATE, FALSE, pid) : NULL;
+    if (!p)
+        return (FALSE);
+    if (view)
+        CloseHandle (view);
+    view = p;
+    view_pid = pid;
+    return (TRUE);
 }
 
 /* call with each visible top level window that belongs to our view: lParam 0 to bring to front, 1 to close
@@ -434,7 +467,7 @@ static void openView (void)
         // give it a profile of its own so it is separate from normal browsing and we can tell when it closes.
         // the first time also set a size, after that it remembers where the user left it.
         wchar_t prof[MAX_PATH], sz[100] = L"", cmd[2048];
-        swprintf (prof, MAX_PATH, L"%ls\\window", data_dir);
+        viewProfile (prof);
         if (!PathFileExistsW (prof)) {
             RECT wa;
             SystemParametersInfoW (SPI_GETWORKAREA, 0, &wa, 0);
@@ -678,8 +711,9 @@ static void check (void)
         openView();
     }
 
-    // window closed? if it went right away then some other copy of the browser took it over, so we can not know
-    if (view && !viewAlive()) {
+    // window closed? if it went right away then some other copy of the browser took it over, keep looking for that
+    BOOL had_view = view != NULL;
+    if (!viewAlive() && had_view) {
         BOOL closed = now - view_t0 > VIEW_MIN;
         CloseHandle (view);
         view = NULL;
@@ -804,6 +838,7 @@ int WINAPI wWinMain (HINSTANCE h, HINSTANCE prev, LPWSTR args, int show)
 
     tray (NIM_ADD, NULL);
     showStarting (TRUE);
+    closeView();                                        // in case one was left from before
     if (startEngine())
         SetTimer (main_w, 1, 300, NULL);
     else
