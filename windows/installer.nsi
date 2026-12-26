@@ -32,7 +32,7 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "installer.bmp"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install HamClock"
-!define MUI_WELCOMEPAGE_TEXT "This will install HamClock ${VERSION} on this PC.$\r$\n$\r$\nIt is only for your Windows account, so it doesn't need administrator rights. If HamClock is running it will be closed first.$\r$\n$\r$\nClick Install to start."
+!define MUI_WELCOMEPAGE_TEXT "This will install HamClock ${VERSION} on this PC.$\r$\n$\r$\nIt is only for your Windows account, so it doesn't need administrator rights. If HamClock is running it will be closed first.$\r$\n$\r$\nClick Next to continue."
 !define MUI_FINISHPAGE_TITLE "HamClock is installed"
 !define MUI_FINISHPAGE_TEXT_LARGE
 !define MUI_FINISHPAGE_TEXT "Start HamClock from your desktop or the Start menu. The first time, enter your call sign and location, then click Done.$\r$\n$\r$\nTo change the screen size, use HamClock Settings in the Start menu."
@@ -41,6 +41,12 @@ VIAddVersionKey "LegalCopyright" "MIT License"
 !define MUI_FINISHPAGE_SHOWREADME "$INSTDIR\README.txt"
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "Show the README"
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_HEADER_TEXT "Privacy"
+!define MUI_PAGE_HEADER_SUBTEXT "What HamClock sends over the internet."
+!define MUI_LICENSEPAGE_TEXT_TOP "Press Page Down to see the rest."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "Click Install to start."
+!define MUI_LICENSEPAGE_BUTTON "&Install"
+!insertmacro MUI_PAGE_LICENSE "build\PRIVACY.txt"
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM

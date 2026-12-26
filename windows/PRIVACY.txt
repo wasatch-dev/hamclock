@@ -1,0 +1,18 @@
+HamClock has no accounts, no advertising and no tracking, and we do not sell data.
+
+To show weather, spots and other live information, HamClock sends requests to a data server. That is ohb.hamclock.app, which we run, unless you choose another one, or your own, in HamClock Settings.
+
+The data server gets:
+- the location you enter, for weather and similar data for your area
+- your call sign or grid square, when you use Live Spots
+- your call sign, the station and your comment, when you send a spot
+- a random number made when HamClock first runs, its version and how long it has been running
+- which screens and options you use, only if you set "Log usage?" in Setup to Opt-In
+- your IP address, as any internet server does
+
+These connections are not encrypted. HamClock does not send its log or your saved settings.
+
+HamClock contacts other services, such as HamAlert, a DX cluster, APRS-IS or time servers, only if you turn them on or show their panel.
+
+The full privacy policy:
+https://github.com/openhamclock/hamclock/blob/main/privacy-policy.md#windows-app

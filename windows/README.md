@@ -19,7 +19,8 @@ Linux.
 - `installer.nsi`, `installer.bmp`: the installer, for [NSIS](https://nsis.sourceforge.io).
 - `test_setup.py`: installs it, runs HamClock at every size, checks its links to other programs, updates it and
   uninstalls it.
-- `README.txt`, `licenses/`: installed with it.
+- `README.txt`, `licenses/`: installed with it. `PRIVACY.txt` is shown by the installer.
+- `signpath/`: what SignPath is to sign, see [Signing](#signing).
 - `build/`, `dist/`: build output, ignored by git.
 
 ## How it works
@@ -109,5 +110,18 @@ python windows\test_setup.py windows\dist\HamClock-Setup.exe
 
 ## Signing
 
-The installer isn't signed, so Windows SmartScreen warns about a downloaded copy. Choosing
-**More info**, then **Run anyway** installs it. Avoiding the warning takes a code signing certificate.
+Until signing is set up the installer isn't signed, so Windows SmartScreen warns about a downloaded copy, and
+Microsoft Defender's machine learning has taken one for a Trojan (`Trojan:Win32/Bearfoos.A!ml`). Send a file that is
+wrongly flagged to <https://www.microsoft.com/wdsi/filesubmission>, as a software developer.
+
+`windows.yml` can sign releases with [SignPath Foundation](https://signpath.org), which is free for open source
+projects. It signs our programs, packs them, signs the installer, then tests it again. Each release needs an
+approver to approve two requests at SignPath, each within two hours, or the release stops. `uninstall.exe` and the
+MSYS2 files are not signed.
+
+To set it up once SignPath has accepted the project:
+
+1. In SignPath, make the project `hamclock` with the signing policy `release-signing`, linked to the trusted build
+   system GitHub.com, and the artifact configurations `programs` and `installer` from [`signpath/`](signpath/).
+2. In this repository, add the secret `SIGNPATH_API_TOKEN`, for a SignPath user who may only submit requests.
+3. Then set the variable `SIGNPATH_ORGANIZATION_ID`, which turns signing on. Remove it to turn signing off.

@@ -21,6 +21,9 @@ on:
         description: 'Release tag to take the version from, e.g. v4.35.0 or v4.35b00.0'
         type: string
         required: true
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,7 +36,10 @@ jobs:
   windows:
     name: HamClock-Setup.exe
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.tag != '' && 350 || 90 }}
+    env:
+      # only releases, and only once signing is set up, see windows/README.md
+      SIGN: ${{ inputs.tag != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     defaults:
       run:
         shell: msys2 {0}
@@ -55,6 +61,7 @@ jobs:
           install: gcc make dash mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nsis
 
       - name: Set version
+        id: version
         if: ${{ inputs.tag != '' }}
         env:
           TAG: ${{ inputs.tag }}
@@ -66,6 +73,7 @@ jobs:
             exit 1
           fi
           sed -i 's/\(hc_version = "\)[^"]\+\(".*\)/\1'"$HC_TAG"'\2/' ESPHamClock/version.cpp
+          echo "version=$HC_TAG" >> "$(cygpath -u "$GITHUB_OUTPUT")"
 
       - name: Build
         env:
@@ -76,6 +84,79 @@ jobs:
       - name: Test
         shell: pwsh
         run: python -u windows\test_setup.py windows\dist\HamClock-Setup.exe
+
+      # SignPath can't look inside our installer, so sign the programs, pack them again and sign that
+      - name: Upload the programs to sign
+        if: ${{ env.SIGN == 'true' }}
+        id: programs
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-programs
+          path: |
+            windows/build/app/HamClock.exe
+            windows/build/app/engine/usr/bin/hamclock-web-*.exe
+          if-no-files-found: error
+
+      - name: Sign the programs
+        if: ${{ env.SIGN == 'true' }}
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hamclock
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+          # someone has to approve it
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: windows/build/signed
+
+      - name: Pack the signed programs
+        if: ${{ env.SIGN == 'true' }}
+        run: |
+          cp -r windows/build/signed/. windows/build/app/
+          bash windows/build.sh --installer
+
+      - name: Upload the installer to sign
+        if: ${{ env.SIGN == 'true' }}
+        id: installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: unsigned-installer
+          path: windows/dist/HamClock-Setup.exe
+          if-no-files-found: error
+
+      - name: Sign the installer
+        if: ${{ env.SIGN == 'true' }}
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb  # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: hamclock
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+          # someone has to approve it
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: windows/dist/signed
+
+      - name: Check the signatures and test again
+        if: ${{ env.SIGN == 'true' }}
+        shell: pwsh
+        run: |
+          Move-Item -Force windows\dist\signed\HamClock-Setup.exe windows\dist\HamClock-Setup.exe
+          $files = @(Get-Item windows\dist\HamClock-Setup.exe, windows\build\app\HamClock.exe, windows\build\app\engine\usr\bin\hamclock-web-*.exe)
+          if ($files.Count -ne 6) { throw "expected 6 files, found $($files.Count)" }
+          foreach ($f in $files) {
+            $s = Get-AuthenticodeSignature $f
+            "$($f.Name): $($s.Status), $($s.SignerCertificate.Subject)"
+            if ($s.Status -ne 'Valid') { throw "$($f.Name) is not signed properly" }
+          }
+          python -u windows\test_setup.py windows\dist\HamClock-Setup.exe
 
       - uses: actions/upload-artifact@v6
         with:

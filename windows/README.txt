@@ -1,8 +1,8 @@
 HamClock for Windows
 ====================
 
-This is HamClock @VERSION@. It is not digitally signed, so Windows may warn
-you about it when you install it.
+This is HamClock @VERSION@. Windows may warn you about a new version when you
+install it.
 
 Start it from the desktop or the Start menu. The first time, enter your call
 sign and location, then click Done.

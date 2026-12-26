@@ -162,6 +162,7 @@ def test_picker(backend):
     wait_for('HamClock', lambda: 'Starting Arduino loop()' in read(log), 120)
     assert re.search(r'file: = @PC:My_station_log\.adi\s', read(log)), 'Setup did not get the log'
     assert re.search(r'NTP\? = Computer\s', read(log)), 'the time is not from this PC by default'
+    assert '#define NO_POST_DIAGS' in read(log), 'HamClock could send its log and settings to the data server'
     wait_ready(hc)
     hc.set_pane(1, 'ADIF')
     wait_for('the log', lambda: re.search(r'^ADIF_qsos +1\s', hc.text('/get_adif.txt'), re.M), 30)

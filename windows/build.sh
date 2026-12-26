@@ -5,6 +5,7 @@
 #
 #   windows/build.sh                # everything
 #   windows/build.sh 1600x960       # just this size, no installer: run windows/build/app/HamClock.exe
+#   windows/build.sh --installer    # just pack windows/build/app again, after signing the programs in it
 #   windows/build.sh --clean        # remove windows/build/ and windows/dist/
 #
 # Run it in the "MSYS2 MSYS" shell from https://www.msys2.org after
@@ -31,7 +32,8 @@ sizes=""
 for arg in "$@"; do
     case "$arg" in
         --clean)    rm -rf build dist; exit 0 ;;
-        -h|--help)  sed -n '2,17p' build.sh | sed 's/^# \{0,1\}//'; exit 0 ;;
+        --installer) exec $UCRT/makensis -V2 installer.nsi ;;
+        -h|--help)  sed -n '2,18p' build.sh | sed 's/^# \{0,1\}//'; exit 0 ;;
         800x480|1600x960|2400x1440|3200x1920) sizes="$sizes $arg" ;;
         *) echo "unknown size or option: $arg (sizes: $ALL_SIZES)" >&2; exit 2 ;;
     esac
@@ -80,7 +82,7 @@ EOF
 
 # HamClock at each size. NO_UPGRADE because it can't update itself here, the installer does that, and
 # VIRTUAL_MAC because there is no /sbin/ip to ask for a real one, and NO_SYSTEM_CONTROLS because it can't
-# reboot or shut down Windows
+# reboot or shut down Windows, and NO_POST_DIAGS because the log and settings hold personal data
 (
     export PATH="/usr/bin:$PATH"
     gcc -O2 -Wall -Wextra -c -o build/engine_unix.o engine_unix.c
@@ -93,7 +95,7 @@ EOF
         mkdir -p build/$size
         cp -Ru --preserve=timestamps $SRC build/$size/
         make -C build/$size/ESPHamClock -j"$(nproc)" hamclock-web-$size \
-            CPPFLAGS="-MMD -MP -DNO_UPGRADE -DVIRTUAL_MAC -DNO_SYSTEM_CONTROLS" LDXXFLAGS="$link"
+            CPPFLAGS="-MMD -MP -DNO_UPGRADE -DVIRTUAL_MAC -DNO_SYSTEM_CONTROLS -DNO_POST_DIAGS" LDXXFLAGS="$link"
         cp build/$size/ESPHamClock/hamclock-web-$size.exe $BIN/
     done
 )
@@ -116,6 +118,7 @@ none /tmp usertemp binary,posix=0,noacl 0 0
 EOF
 
 # notes and licenses, with Windows line endings
+sed 's/\r*$/\r/' PRIVACY.txt > build/PRIVACY.txt
 pkg() { pacman -Q "$1" | cut -d' ' -f2; }
 for f in README.txt licenses/README.txt licenses/LGPL-3.txt licenses/msys2-runtime-LICENSE.txt; do
     sed "s/@VERSION@/$version/g; s/@RUNTIME@/$(pkg msys2-runtime)/g; s/@GCC@/$(pkg gcc-libs)/g; s/@DASH@/$(pkg dash)/g

@@ -314,6 +314,8 @@ jobs:
     uses: ./.github/workflows/windows.yml
     with:
       tag: ${{ github.event.inputs.tag_name }}
+    secrets:
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
 
   # The iOS / Apple Watch build (archive only). Runs in parallel with the other builds once
   # IOS_BUNDLE_ID is set; a failure aborts the release before the git tag or GitHub release is created.
@@ -365,6 +367,7 @@ jobs:
       - name: Create Release and Upload Asset
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           PUBLISH_RELEASE: ${{ github.event.inputs.publish_release != '' && github.event.inputs.publish_release || inputs.publish_release }}
         run: |
           TAG="${{ github.event.inputs.tag_name }}"
@@ -440,6 +443,9 @@ jobs:
             BROWSER=$(
               add_link "dist/hamclock-wasm-$TAG.zip" "WebAssembly (Browser) bundle"
               add_link "dist/HamClock-Setup.exe" "Installer for 64-bit Windows 10 and 11"
+              if [ -f "dist/HamClock-Setup.exe" ] && [ -n "$SIGNPATH_ORGANIZATION_ID" ]; then
+                echo "- [Code signing policy](https://github.com/$REPO#code-signing-policy)"
+              fi
             )
             if [ -n "$BROWSER" ]; then
               printf '\n### Browser & Windows\n%s\n' "$BROWSER"

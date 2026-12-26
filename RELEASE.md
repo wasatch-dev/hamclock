@@ -197,6 +197,7 @@ The release workflow requires secrets for Android code signing and Docker Hub pu
 | `AMAZON_APPSTORE_CLIENT_ID` | Amazon Upload | Client ID from the Amazon Appstore API Access Security Profile. |
 | `AMAZON_APPSTORE_CLIENT_SECRET` | Amazon Upload | Client Secret from the Amazon Appstore API Access Security Profile. |
 | `AMAZON_APPSTORE_APP_ID` | Amazon Upload | App ID of the application in the Amazon Developer Console. |
+| `SIGNPATH_API_TOKEN` | Windows (`windows.yml`) | SignPath API token that signs the installer, once the variable `SIGNPATH_ORGANIZATION_ID` is set. See [`windows/README.md`](windows/README.md#signing). |
 | `ASC_KEY_ID` | iOS (`ios.yml`) | App Store Connect API Key ID. |
 | `ASC_ISSUER_ID` | iOS (`ios.yml`) | App Store Connect API Issuer ID. |
 | `ASC_KEY_P8` | iOS (`ios.yml`) | Full text of the App Store Connect `.p8` private key. |
