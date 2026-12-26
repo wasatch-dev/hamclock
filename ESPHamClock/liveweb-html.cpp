@@ -332,8 +332,12 @@ char live_html[] =  R"_raw_html_(
             let win_w = document.documentElement.clientWidth || window.innerWidth;
             let win_h = document.documentElement.clientHeight || window.innerHeight;
 
-            // center if HC is smaller else shrink to fit
-            if (hc_w < win_w && hc_h < win_h) {
+            // center if HC is smaller else shrink to fit. in its own window on Windows always fill it
+            if (hc_w < win_w && hc_h < win_h)_raw_html_"
+#ifdef __CYGWIN__
+            " && false"
+#endif
+            R"_raw_html_() {
 
                 // hc is smaller -- center in full screen
                 cvs.style.width = hc_w + "px";
@@ -341,7 +345,7 @@ char live_html[] =  R"_raw_html_(
 
             } else {
 
-                // hc is larger -- shrink to fit preserving aspect
+                // scale to fit preserving aspect
                 if (win_w*hc_h > win_h*hc_w) {
                     hc_w = hc_w*win_h/hc_h;
                     hc_h = win_h;

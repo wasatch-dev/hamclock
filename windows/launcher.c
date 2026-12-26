@@ -348,9 +348,33 @@ static void stopEngine (BOOL nicely)
 
 /***** window *****/
 
+static void viewProfile (wchar_t *prof)
+{
+    swprintf (prof, MAX_PATH, L"%ls\\window", data_dir);
+}
+
+/* Edge can hand our window to another copy of itself and end the one we started, so if that is gone look for
+ * whichever one now has our profile. Edge and Chrome name a hidden window after it.
+ */
 static BOOL viewAlive (void)
 {
-    return (view && WaitForSingleObject (view, 0) == WAIT_TIMEOUT);
+    if (view && WaitForSingleObject (view, 0) == WAIT_TIMEOUT)
+        return (TRUE);
+
+    wchar_t prof[MAX_PATH];
+    viewProfile (prof);
+    DWORD pid = 0;
+    HWND w = FindWindowExW (HWND_MESSAGE, NULL, L"Chrome_MessageWindow", prof);
+    if (w)
+        GetWindowThreadProcessId (w, &pid);
+    HANDLE p = pid ? OpenProcess (SYNCHRONIZE|PROCESS_TERMINATE, FALSE, pid) : NULL;
+    if (!p)
+        return (FALSE);
+    if (view)
+        CloseHandle (view);
+    view = p;
+    view_pid = pid;
+    return (TRUE);
 }
 
 /* call with each visible top level window that belongs to our view: lParam 0 to bring to front, 1 to close
@@ -434,7 +458,7 @@ static void openView (void)
         // give it a profile of its own so it is separate from normal browsing and we can tell when it closes.
         // the first time also set a size, after that it remembers where the user left it.
         wchar_t prof[MAX_PATH], sz[100] = L"", cmd[2048];
-        swprintf (prof, MAX_PATH, L"%ls\\window", data_dir);
+        viewProfile (prof);
         if (!PathFileExistsW (prof)) {
             RECT wa;
             SystemParametersInfoW (SPI_GETWORKAREA, 0, &wa, 0);
@@ -678,8 +702,9 @@ static void check (void)
         openView();
     }
 
-    // window closed? if it went right away then some other copy of the browser took it over, so we can not know
-    if (view && !viewAlive()) {
+    // window closed? if it went right away then some other copy of the browser took it over, keep looking for that
+    BOOL had_view = view != NULL;
+    if (!viewAlive() && had_view) {
         BOOL closed = now - view_t0 > VIEW_MIN;
         CloseHandle (view);
         view = NULL;
@@ -804,6 +829,7 @@ int WINAPI wWinMain (HINSTANCE h, HINSTANCE prev, LPWSTR args, int show)
 
     tray (NIM_ADD, NULL);
     showStarting (TRUE);
+    closeView();                                        // in case one was left from before
     if (startEngine())
         SetTimer (main_w, 1, 300, NULL);
     else

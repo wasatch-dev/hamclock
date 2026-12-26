@@ -41,7 +41,7 @@ That file is installed along with HamClock.
 Settings, also in the Start menu as HamClock Settings, has the screen size, the backend, starting at sign-in, and the address other devices on the
 network can use to show the same HamClock.
 
-F11 shows it full screen.
+F11 shows it full screen. HamClock is scaled to fit its window; the best match for the screen in Settings looks sharpest.
 
 HamClock can't update itself here (it is built with `NO_UPGRADE`). Running a newer installer updates
 it and keeps the settings.

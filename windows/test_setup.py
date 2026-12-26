@@ -66,7 +66,8 @@ def run_engine(w, h, name, backend, setup=False, **settings):
     folder = os.path.join(DATA, name)
     os.makedirs(folder)
     with open(os.path.join(folder, 'eeprom'), 'w', newline='\n') as f:
-        f.write(eeprom_text({'NV_NTPSET': 2, **settings}))
+        settings = {'NV_NTPSET': 2, **settings}
+        f.write(eeprom_text({k: v for k, v in settings.items() if v is not None}))
     unix = '/' + folder[0].lower() + folder[2:].replace('\\', '/')
     with open(os.path.join(folder, 'output.txt'), 'w') as out:
         engine = start(os.path.join(BIN, 'hamclock-web-%dx%d.exe' % (w, h)), '-u' if setup else '-k', '-b', backend, '-d', unix,
@@ -140,7 +141,7 @@ def test_picker(backend):
     with open(log_path, 'w') as f:
         f.write('<EOH>\n<CALL:6>JA1ABC <QSO_DATE:8>20260101 <TIME_ON:4>0000 <BAND:3>20m <FREQ:6>14.074 <MODE:3>FT8 '
                 '<GRIDSQUARE:4>PM95 <EOR>\n')
-    engine, hc, log = run_engine(800, 480, 'test-picker', backend, setup=True)
+    engine, hc, log = run_engine(800, 480, 'test-picker', backend, setup=True, NV_NTPSET=None)
     live_tap((770, 17), (770, 17), (130, 148))              # next page twice, then ADIF? Yes
 
     user32 = ctypes.WinDLL('user32')
@@ -160,10 +161,57 @@ def test_picker(backend):
     live_tap((735, 418))                                    # Done
     wait_for('HamClock', lambda: 'Starting Arduino loop()' in read(log), 120)
     assert re.search(r'file: = @PC:My_station_log\.adi\s', read(log)), 'Setup did not get the log'
+    assert re.search(r'NTP\? = Computer\s', read(log)), 'the time is not from this PC by default'
     wait_ready(hc)
     hc.set_pane(1, 'ADIF')
     wait_for('the log', lambda: re.search(r'^ADIF_qsos +1\s', hc.text('/get_adif.txt'), re.M), 30)
     stop_engine(engine, hc)
+
+
+def view_pid():
+    """The browser that has HamClock's window, 0 if none. It names a hidden window after the profile"""
+    user32 = ctypes.WinDLL('user32')
+    user32.FindWindowExW.restype = ctypes.c_void_p
+    user32.FindWindowExW.argtypes = ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p
+    window = user32.FindWindowExW(-3, None, 'Chrome_MessageWindow', os.path.join(DATA, 'window'))
+    pid = ctypes.c_ulong()
+    user32.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(pid))
+    return pid.value
+
+
+def close_view():
+    """Close HamClock's window as its X does. Return how many there were"""
+    user32, pid, found = ctypes.WinDLL('user32'), view_pid(), []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+    def each(window, _):
+        owner, title = ctypes.c_ulong(), ctypes.create_unicode_buffer(100)
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(window), ctypes.byref(owner))
+        user32.GetWindowTextW(ctypes.c_void_p(window), title, 100)
+        if owner.value == pid and title.value == 'HamClock for Windows':
+            found.append(window)
+        return True
+    user32.EnumWindows(each, None)
+    for window in found:
+        user32.PostMessageW(ctypes.c_void_p(window), 0x10, 0, 0)        # WM_CLOSE
+    return len(found)
+
+
+def test_window(backend):
+    """HamClock.exe finds its window even in a browser it did not start itself, as Edge sometimes arranges"""
+    with open(os.path.join(DATA, 'HamClock.ini'), 'w') as ini:
+        ini.write('[HamClock]\nBackend=%s\n' % backend)
+    edge = os.path.join(os.environ['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe')
+    start(edge, '--app=about:blank', '--user-data-dir=' + os.path.join(DATA, 'window'), '--no-first-run')
+    wait_for('Edge', view_pid)
+    old = view_pid()
+    first = start(EXE)
+    wait_for('Live Web', lambda: live(8081))
+    wait_for('a new window', lambda: view_pid() not in (0, old))
+    time.sleep(10)
+    assert first.poll() is None
+    assert close_view() == 1, 'not just one window'
+    assert first.wait(20) == 0 and not live(8081), 'still running after its window closed'
 
 
 def test(backend, version):
@@ -190,6 +238,9 @@ def test(backend, version):
 
     print('choose an ADIF log in Setup')
     test_picker(backend)
+
+    print('one window, and closing it stops HamClock')
+    test_window(backend)
 
     print('start HamClock.exe, start it again, quit')
     with open(os.path.join(DATA, 'HamClock.ini'), 'w') as ini:

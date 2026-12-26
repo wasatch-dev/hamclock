@@ -4413,7 +4413,11 @@ static void initSetup()
         NVWriteUInt8 (NV_NTPSET, nv_ntp);
     } else {
         if (!NVReadUInt8 (NV_NTPSET, &nv_ntp) || nv_ntp >= NTPSC_N) {
-            nv_ntp = NTPSC_DEF;
+            #ifdef __CYGWIN__
+                nv_ntp = NTPSC_OS;              // Windows sets its own clock
+            #else
+                nv_ntp = NTPSC_DEF;
+            #endif
             NVWriteUInt8 (NV_NTPSET, nv_ntp);
         }
     }
