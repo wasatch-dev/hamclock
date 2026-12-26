@@ -69,7 +69,6 @@ tag=${TAG:-}
 patch=${tag##*.}
 [[ "$tag" == *.*.* && "$patch" =~ ^[0-9]+$ ]] || patch=0
 numbers=${version%b*}.$((10#$beta)).$patch
-publisher=${GITHUB_REPOSITORY:-Local build}
 cat > build/version.h <<EOF
 #define VERSION         "$version"
 #define VERSION_NUMBERS ${numbers//./,}
@@ -77,7 +76,6 @@ EOF
 cat > build/version.nsh <<EOF
 !define VERSION         "$version"
 !define VERSION_NUMBERS "$numbers"
-!define PUBLISHER       "$publisher"
 EOF
 
 # HamClock at each size. NO_UPGRADE because it can't update itself here, the installer does that, and
