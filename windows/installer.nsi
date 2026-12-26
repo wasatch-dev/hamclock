@@ -16,12 +16,13 @@ OutFile "dist\HamClock-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\HamClock"
 RequestExecutionLevel user
 ManifestDPIAware true
-SetCompressor /SOLID lzma
+SetCompressor zlib                      ; virus scanners can look inside this more easily than solid lzma
 BrandingText "HamClock ${VERSION} for Windows"
 
 VIProductVersion "${VERSION_NUMBERS}"
 VIFileVersion "${VERSION_NUMBERS}"
 VIAddVersionKey "ProductName" "HamClock"
+VIAddVersionKey "CompanyName" "Open HamClock"
 VIAddVersionKey "FileDescription" "HamClock Setup"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
@@ -95,7 +96,7 @@ Section "HamClock"
     WriteUninstaller "$INSTDIR\uninstall.exe"
     WriteRegStr HKCU "${UNKEY}" "DisplayName" "HamClock"
     WriteRegStr HKCU "${UNKEY}" "DisplayVersion" "${VERSION}"
-    WriteRegStr HKCU "${UNKEY}" "Publisher" "${PUBLISHER}"
+    WriteRegStr HKCU "${UNKEY}" "Publisher" "Open HamClock"
     WriteRegStr HKCU "${UNKEY}" "DisplayIcon" "$INSTDIR\HamClock.exe"
     WriteRegStr HKCU "${UNKEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNKEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
