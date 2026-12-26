@@ -116,6 +116,7 @@ none /tmp usertemp binary,posix=0,noacl 0 0
 EOF
 
 # notes and licenses, with Windows line endings
+sed 's/\r*$/\r/' PRIVACY.txt > build/PRIVACY.txt
 pkg() { pacman -Q "$1" | cut -d' ' -f2; }
 for f in README.txt licenses/README.txt licenses/LGPL-3.txt licenses/msys2-runtime-LICENSE.txt; do
     sed "s/@VERSION@/$version/g; s/@RUNTIME@/$(pkg msys2-runtime)/g; s/@GCC@/$(pkg gcc-libs)/g; s/@DASH@/$(pkg dash)/g

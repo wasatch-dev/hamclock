@@ -1,6 +1,6 @@
 # Privacy Policy - HamClock
 
-_Last updated: 12/22/2026_
+_Last updated: 12/26/2026_
 
 This policy has three parts: the [iPhone and iPad app](#iphone-and-ipad-app), the [Windows app](#windows-app) and the
 [Roku channel](#roku-channel).
@@ -71,11 +71,17 @@ The app is a tool for amateur radio operators and is not directed at children.
 
 # Windows app
 
-This part describes "HamClock by OHB Team" for Windows, from the Microsoft Store (the "Windows app"). It runs a small
-server on your computer and shows HamClock in your web browser.
+This part describes HamClock for Windows (the "Windows app"), which comes in two forms:
+
+- the **Store app**, "HamClock by OHB Team" from the Microsoft Store. It runs a small server on your computer and shows
+  HamClock in your web browser.
+- the **installer**, `HamClock-Setup.exe` from our GitHub releases. It runs HamClock as a program and shows it in its
+  own window.
+
+What follows is about both, unless it names one.
 
 The Windows app has no accounts, no advertising and no tracking, and we do not sell data. To show weather, spots and
-other live information it sends requests to the data server you choose when you start it: ohb.hamclock.app (the one
+other live information it sends requests to the data server you choose, in the Store app when you start it and with the installer in HamClock Settings: ohb.hamclock.app (the one
 we run, used unless you change it), hamclock.com or your own.
 
 ## What the Windows app sends to the data server
@@ -85,7 +91,7 @@ we run, used unless you change it), hamclock.com or your own.
 | Your location, as you enter it | When it gets weather, lightning and similar data for your area | To get the right data |
 | Your call sign, or your grid square | When you use Live Spots | To find spots of your station or area |
 | Your call sign, the station you report and your comment | When you send a spot from On The Air | To pass the spot on. Parks on the Air spots go to pota.app, where they are public |
-| A random number made when HamClock first runs in your browser, its version and how long it has been running | With every request | To run the service and count installations |
+| A random number made when HamClock first runs, its version and how long it has been running | With every request | To run the service and count installations |
 | Which screens and options you use | With requests, only if you set "Log usage?" in Setup to Opt-In. It is off at first | To see which features are used |
 
 The Windows app does not ask Windows or your browser for your location. Like any internet server, the data server sees
@@ -94,7 +100,8 @@ of requests until they are no longer needed for the reasons above. Other servers
 
 Connections to the data server are not encrypted, so others on the same network could read them.
 
-The Windows app does not send its log or saved settings.
+The Windows app does not send its log or saved settings. Early test builds of the installer did if
+HamClock stopped with a fatal error or you chose "Post diagnostics", including any HamAlert password in the settings.
 
 ## Other services the Windows app can contact
 
@@ -105,10 +112,18 @@ It contacts these only if you set them up or show their panel. Each has its own 
 - An APRS-IS server: your call sign, your location and the search distance.
 - Satellite activations from hams.at: your hams.at API key, if you enter one.
 - The Meshtastic map (meshtastic.liamcottle.net): the nodes you look up.
+- With the installer: radio, rotator, GPS and time servers that you choose in Setup.
 
 Links to other web sites open in your browser. Some, such as the wind map, include the location they are to show.
 
 ## What stays on your computer
+
+With the installer, HamClock's settings, including any passwords you enter, its log and downloaded data are in
+`%LOCALAPPDATA%\HamClock`. Uninstalling asks whether to delete them. While HamClock is running, other programs on your
+computer can read its data and control it, and so can other devices on your network if you let HamClock through
+Windows Firewall.
+
+With the Store app:
 
 - HamClock's settings, including any passwords you enter, and downloaded data are stored by your web browser, as
   site data for `localhost`. **Uninstalling the Windows app does not delete them.** To delete them, clear the site data
@@ -116,7 +131,7 @@ Links to other web sites open in your browser. Some, such as the wind map, inclu
 - The size and data server you chose are stored by the Windows app and deleted when you uninstall it.
 - HamClock's output is shown in the Windows app's window. It is saved to a file only if you choose Save Output.
 
-While HamClock is running, other programs on your computer can read its data and control it through its RESTful API.
+While the Store app is running, other programs on your computer can read its data and control it through its RESTful API.
 Other computers can do so only if you tick "Allow other computers on my network", which is off at first. You can turn
 the API off in the Windows app.
 

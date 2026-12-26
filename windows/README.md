@@ -19,7 +19,7 @@ Linux.
 - `installer.nsi`, `installer.bmp`: the installer, for [NSIS](https://nsis.sourceforge.io).
 - `test_setup.py`: installs it, runs HamClock at every size, checks its links to other programs, updates it and
   uninstalls it.
-- `README.txt`, `licenses/`: installed with it.
+- `README.txt`, `licenses/`: installed with it. `PRIVACY.txt` is shown by the installer.
 - `build/`, `dist/`: build output, ignored by git.
 
 ## How it works
