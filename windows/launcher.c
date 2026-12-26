@@ -1,7 +1,8 @@
 /* HamClock.exe: starts the HamClock engine without a console, shows it in its own window and sits in the
  * notification area so it can be opened again, changed or quit.
  *
- * the engine is the ordinary web-only HamClock, engine\usr\bin\hamclock-web-<size>.exe. its window is
+ * the engine is the ordinary web-only HamClock, engine\usr\bin\hamclock-web-<size>.exe, run as a copy named
+ * hamclock-web.exe so Windows Firewall asks about it just once, not for each size. its window is
  * live.html shown by Edge or Chrome as an app, ie, without tabs or an address bar, else in the usual browser.
  *
  *   HamClock.exe              start, or show the window if already running
@@ -262,8 +263,16 @@ static BOOL startEngine (void)
     live_port = base+1;
     ro_port = base+2;
 
-    wchar_t exe[MAX_PATH], data[MAX_PATH], udata[MAX_PATH], log[MAX_PATH], cmd[2048], path[2048];
-    swprintf (exe, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web-%ls.exe", prog_dir, cfg_size);
+    wchar_t exe[MAX_PATH], sized[MAX_PATH], data[MAX_PATH], udata[MAX_PATH], log[MAX_PATH], cmd[2048], path[2048];
+    swprintf (sized, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web-%ls.exe", prog_dir, cfg_size);
+    swprintf (exe, MAX_PATH, L"%ls\\engine\\usr\\bin\\hamclock-web.exe", prog_dir);
+    BOOL copied = CopyFileW (sized, exe, FALSE);
+    for (int i = 0; i < 10 && !copied; i++) {           // the last one might still be letting go of it
+        Sleep (200);
+        copied = CopyFileW (sized, exe, FALSE);
+    }
+    if (!copied)
+        wcscpy (exe, sized);
     swprintf (data, MAX_PATH, L"%ls\\data", data_dir);
     CreateDirectoryW (data, NULL);
     unixPath (data, udata, MAX_PATH);

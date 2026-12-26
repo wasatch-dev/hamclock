@@ -41,6 +41,9 @@ What is inside
 HamClock.exe                 starts HamClock and shows its window
 engine\usr\bin\hamclock-web-*.exe
                              HamClock itself, one for each screen size
+engine\usr\bin\hamclock-web.exe
+                             a copy of the one in use, so Windows Firewall
+                             asks about HamClock just once
 engine\usr\bin\msys-*.dll    lets a Unix program run on Windows
 engine\usr\bin\sh.exe        used by HamClock to run curl for hams.at and
                              Meshtastic

@@ -116,6 +116,7 @@ Section "Uninstall"
     Delete "$SMPROGRAMS\HamClock\HamClock.lnk"
     Delete "$SMPROGRAMS\HamClock\HamClock Settings.lnk"
     RMDir "$SMPROGRAMS\HamClock"
+    Delete "$INSTDIR\engine\usr\bin\hamclock-web.exe"          ; made by HamClock.exe
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-800x480.exe"
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-1600x960.exe"
     Delete "$INSTDIR\engine\usr\bin\hamclock-web-2400x1440.exe"

@@ -210,6 +210,7 @@ def test_window(backend):
     wait_for('a new window', lambda: view_pid() not in (0, old))
     time.sleep(10)
     assert first.poll() is None
+    assert b'hamclock-web.exe' in subprocess.check_output(['tasklist', '/fi', 'imagename eq hamclock-web.exe'])
     assert close_view() == 1, 'not just one window'
     assert first.wait(20) == 0 and not live(8081), 'still running after its window closed'
 
