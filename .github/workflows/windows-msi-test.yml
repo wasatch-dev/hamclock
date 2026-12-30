@@ -29,7 +29,7 @@ jobs:
         run: |
           Invoke-WebRequest $env:URL -OutFile old.exe
           if ((Get-FileHash old.exe).Hash -ne $env:SHA256) { throw 'not the released installer' }
-          7z x -y -owindows\build\app old.exe '-x!$PLUGINSDIR'
+          7z x -y -owindows\build\app old.exe '-x!$PLUGINSDIR' '-x!uninstall.exe'
           if ($LASTEXITCODE) { throw '7z failed' }
           (Get-Content ESPHamClock\version.cpp -Raw) -replace '(hc_version = ")[^"]+', "`${1}$env:VERSION" | Set-Content -NoNewline ESPHamClock\version.cpp
 
@@ -45,6 +45,22 @@ jobs:
           name: HamClock-Setup-msi
           path: windows/dist/HamClock-Setup.msi
           if-no-files-found: error
+
+      - name: Picture of the installer
+        run: |
+          $p = Start-Process msiexec "/i `"$(Resolve-Path windows\dist\HamClock-Setup.msi)`"" -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen($r.Location, [Drawing.Point]::Empty, $r.Size)
+          $b.Save("$PWD\installer.png")
+          Stop-Process $p -Force
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-picture
+          path: installer.png
 
       - name: Replace the EXE's copy, then update
         run: |

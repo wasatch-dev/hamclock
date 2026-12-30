@@ -33,6 +33,8 @@
         <Icon Id="hamclock.ico" SourceFile="..\wasm\windows\hamclock.ico" />
         <Property Id="ARPPRODUCTICON" Value="hamclock.ico" />
         <WixVariable Id="WixUILicenseRtf" Value="build\PRIVACY.rtf" />
+        <WixVariable Id="WixUIDialogBmp" Value="msi_dialog.bmp" />      <!-- installer.bmp, on white -->
+        <WixVariable Id="WixUIBannerBmp" Value="msi_banner.bmp" />
         <UIRef Id="WixUI_Minimal" />
 
         <!-- Windows Installer wants a registry value, not a file, to mark each part installed for one user -->
