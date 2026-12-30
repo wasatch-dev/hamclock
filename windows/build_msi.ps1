@@ -20,7 +20,7 @@ try {
     & "${env:WIX}bin\candle.exe" -nologo -arch x64 "-dApp=build\app" "-dVersion=$version" -o build\installer.wixobj installer.wxs
     if ($LASTEXITCODE) { throw 'candle failed' }
     # these two only warn about installing for one user, and about replacing the same version, both on purpose
-    & "${env:WIX}bin\light.exe" -nologo -sice:ICE91 -sice:ICE61 -spdb -ext WixUIExtension -o dist\HamClock-Setup.msi build\installer.wixobj
+    & "${env:WIX}bin\light.exe" -nologo -sice:ICE91 -sice:ICE61 -spdb -ext WixUIExtension -cultures:en-us -loc msi_text.wxl -o dist\HamClock-Setup.msi build\installer.wixobj
     if ($LASTEXITCODE) { throw 'light failed' }
     Write-Host "Built windows\dist\HamClock-Setup.msi, $version"
 } finally {

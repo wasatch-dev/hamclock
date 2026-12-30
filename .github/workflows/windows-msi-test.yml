@@ -66,6 +66,8 @@ jobs:
         run: |
           $app = "$env:LOCALAPPDATA\Programs\HamClock"
           $ini = "$env:LOCALAPPDATA\HamClock\HamClock.ini"
+          $upgrade = [regex]::Match((Get-Content windows\installer.wxs -Raw), 'UpgradeCode="([^"]+)').Groups[1].Value
+          $upgrade = "{$upgrade}"
           $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
           function Msi($what, $file, $log) {
               $p = Start-Process msiexec "$what `"$file`" /qn /l*v $log" -Wait -PassThru
@@ -77,7 +79,8 @@ jobs:
                   -not (Test-Path $to) -or (Get-FileHash $to).Hash -ne (Get-FileHash $_).Hash }
               if ($bad) { throw "$when`: missing or different: $bad" }
               if (Test-Path "$app\uninstall.exe") { throw "$when`: the old uninstaller is still there" }
-              $n = @(Get-ChildItem $un | Get-ItemProperty | Where-Object DisplayName -eq 'HamClock').Count
+              if (Test-Path "$un\HamClock") { throw "$when`: the EXE's entry is still in Installed apps" }
+              $n = @((New-Object -ComObject WindowsInstaller.Installer).RelatedProducts($upgrade)).Count
               if ($n -ne 1) { throw "$when`: $n HamClocks in Installed apps" }
               if ((Get-Content $ini -Raw) -notmatch 'Marker=1') { throw "$when`: settings were lost" }
               Write-Host "$when`: ok"
