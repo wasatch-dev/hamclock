@@ -1,4 +1,4 @@
-"""Check an installer made by build.sh, on Windows:
+"""Check an installer made by build.sh or build_msi.ps1, on Windows:
 
     python windows\\test_setup.py windows\\dist\\HamClock-Setup.exe
 
@@ -29,6 +29,20 @@ started = []                                                        # to stop if
 
 def run(*cmd):
     subprocess.run(cmd, check=True, timeout=300)
+
+
+def install():
+    if SETUP.endswith('.msi'):
+        run('msiexec', '/i', SETUP, '/qn', '/l*v', 'msi-install.log')
+    else:
+        run(SETUP, '/S')
+
+
+def uninstall():
+    if SETUP.endswith('.msi'):
+        run('msiexec', '/x', SETUP, '/qn', '/l*v', 'msi-uninstall.log')
+    else:
+        run(os.path.join(APP, 'uninstall.exe'), '/S')       # returns early, a copy of it does the work
 
 
 def start(*cmd, **how):
@@ -258,7 +272,7 @@ def test_window(backend):
 
 def test(backend, version):
     print('install')
-    run(SETUP, '/S')
+    install()
     assert os.path.exists(ICON)
 
     # some panes run curl, which comes with Windows, by way of the sh that comes with HamClock
@@ -297,11 +311,11 @@ def test(backend, version):
     print('install over a running copy')
     first = start(EXE)
     wait_for('Live Web', lambda: live(8081))
-    run(SETUP, '/S')
+    install()
     assert first.wait(20) == 0 and not live(8081)
 
     print('uninstall')
-    run(os.path.join(APP, 'uninstall.exe'), '/S')           # returns early, a copy of it does the work
+    uninstall()
     wait_for('uninstall', lambda: not os.path.exists(APP))
     assert not os.path.exists(ICON), 'the desktop icon is still there'
     assert os.path.exists(os.path.join(DATA, 'HamClock.ini')), 'settings were not kept'

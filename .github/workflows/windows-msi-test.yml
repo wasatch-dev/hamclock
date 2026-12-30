@@ -1,0 +1,93 @@
+name: Windows MSI test
+
+# Packs the very files in a released HamClock-Setup.exe as an MSI, to compare how virus scanners take the two.
+# Only for this branch.
+on:
+  push:
+    branches:
+      - windows-msi-test
+
+permissions:
+  contents: read
+
+env:
+  URL: https://github.com/openhamclock/hamclock/releases/download/v4.35b03.0/HamClock-Setup.exe
+  SHA256: c9d0d8e484508f9d3075b5a657e68cfdeebcb77eb7cf15c886ae0217a99245de
+  VERSION: 4.35b03
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Get the released files
+        run: |
+          Invoke-WebRequest $env:URL -OutFile old.exe
+          if ((Get-FileHash old.exe).Hash -ne $env:SHA256) { throw 'not the released installer' }
+          7z x -y -owindows\build\app old.exe '-x!$PLUGINSDIR'
+          if ($LASTEXITCODE) { throw '7z failed' }
+          (Get-Content ESPHamClock\version.cpp -Raw) -replace '(hc_version = ")[^"]+', "`${1}$env:VERSION" | Set-Content -NoNewline ESPHamClock\version.cpp
+
+      - name: Build twice, to test updating
+        run: |
+          windows\build_msi.ps1
+          Move-Item windows\dist\HamClock-Setup.msi first.msi
+          windows\build_msi.ps1
+          Get-FileHash windows\dist\HamClock-Setup.msi | Format-List
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HamClock-Setup-msi
+          path: windows/dist/HamClock-Setup.msi
+          if-no-files-found: error
+
+      - name: Replace the EXE's copy, then update
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\HamClock"
+          $ini = "$env:LOCALAPPDATA\HamClock\HamClock.ini"
+          $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          function Msi($what, $file, $log) {
+              $p = Start-Process msiexec "$what `"$file`" /qn /l*v $log" -Wait -PassThru
+              if ($p.ExitCode) { throw "msiexec $what $file`: $($p.ExitCode)" }
+          }
+          function Check($when) {
+              $bad = Get-ChildItem -Recurse -File windows\build\app | Where-Object {
+                  $to = $_.FullName.Replace((Resolve-Path windows\build\app).Path, $app)
+                  -not (Test-Path $to) -or (Get-FileHash $to).Hash -ne (Get-FileHash $_).Hash }
+              if ($bad) { throw "$when`: missing or different: $bad" }
+              if (Test-Path "$app\uninstall.exe") { throw "$when`: the old uninstaller is still there" }
+              $n = @(Get-ChildItem $un | Get-ItemProperty | Where-Object DisplayName -eq 'HamClock').Count
+              if ($n -ne 1) { throw "$when`: $n HamClocks in Installed apps" }
+              if ((Get-Content $ini -Raw) -notmatch 'Marker=1') { throw "$when`: settings were lost" }
+              Write-Host "$when`: ok"
+          }
+          Start-Process .\old.exe /S -Wait
+          New-Item -ItemType Directory -Force (Split-Path $ini) | Out-Null
+          Set-Content $ini "[HamClock]`r`nBackend=127.0.0.1:9`r`nKeepRunning=1`r`nMarker=1"
+          Set-Content "$app\README.txt" 'an old file, changed since'
+          $running = Start-Process "$app\HamClock.exe" -PassThru
+          Start-Sleep 10
+          if ($running.HasExited) { throw 'HamClock did not stay running' }
+          Msi /i (Resolve-Path first.msi) msi-over-exe.log
+          if (-not $running.WaitForExit(20000)) { throw 'the old copy is still running' }
+          Check 'MSI over EXE'
+          Msi /i (Resolve-Path windows\dist\HamClock-Setup.msi) msi-update.log
+          Check 'MSI over MSI'
+          Msi /x (Resolve-Path windows\dist\HamClock-Setup.msi) msi-remove.log
+          if (Test-Path $app) { throw "left behind: $(Get-ChildItem -Recurse $app)" }
+          if (-not (Test-Path $ini)) { throw 'uninstalling removed the settings' }
+          Remove-Item -Recurse -Force "$env:LOCALAPPDATA\HamClock"
+
+      - name: The installer's own tests
+        run: python -u windows\test_setup.py windows\dist\HamClock-Setup.msi
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: msi-logs
+          path: '*.log'
