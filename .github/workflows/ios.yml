@@ -45,7 +45,7 @@ jobs:
   compile:
     # A release or manual upload skips this: each job waits for a scarce Mac.
     if: ${{ inputs.phase == '' && !inputs.upload }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 100
     env:
       HC_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID || 'org.example.hamclock' }}
@@ -211,7 +211,7 @@ jobs:
       ${{ !cancelled() && (needs.compile.result == 'success' || needs.compile.result == 'skipped') && (
         inputs.upload || inputs.phase == 'all' || inputs.phase == 'archive'
       ) }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 100
     env:
       HC_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
@@ -326,7 +326,7 @@ jobs:
         ((inputs.upload || inputs.phase == 'all') && needs.archive.result == 'success') ||
         (inputs.phase == 'upload' && needs.archive.result == 'skipped')
       ) }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       HC_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
