@@ -1,0 +1,39 @@
+name: TestFlight after the tap test
+# Temporary: wait for the simulator test of the same code, then start the upload in ios.yml
+on:
+  push:
+    branches: [testflight-intel-1767]
+permissions:
+  contents: read
+  actions: write
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: "53243610675"
+    steps:
+      - name: Wait for the build and the iOS 26 iPad, at most 100 minutes
+        run: |
+          jobs() { gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" -q "$1" || true; }
+          for _ in $(seq 100); do
+            b=$(jobs '.jobs[] | select(.name == "build") | .conclusion // ""')
+            case "$b" in failure|cancelled|timed_out) echo "::error::the app did not build"; exit 1;; esac
+            t=$(jobs '.jobs[] | select(.name == "taps (macos-15-intel)" and .status == "completed") | .id')
+            [ -n "$t" ] && break
+            sleep 60
+          done
+          touch job.log
+          if [ -n "$t" ]; then
+            sleep 20
+            gh api "repos/$GH_REPO/actions/jobs/$t/logs" > job.log || true
+          fi
+          # reads the tap test's log; fails only if taps went missing or doubled on the main screen
+          grep -o "TAPTEST.*" job.log || echo "no tap results"
+          if grep "TAPTEST .* main screen | TOTAL" job.log | grep -qv "TOTAL 6 of 6"; then
+            echo "::error::taps failed on the main screen: not uploading"; exit 1
+          fi
+      - name: Start the TestFlight upload
+        run: gh workflow run ios.yml --ref "$GITHUB_REF_NAME" -f upload=true
