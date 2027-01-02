@@ -95,6 +95,42 @@ class HamClockViewController: UIViewController, WKNavigationDelegate, WKUIDelega
         config.userContentController.addUserScript(WKUserScript(source: "window.native_taps = true;",
                                                                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
+        // TEMPORARY, for one TestFlight build: show what the page sees of each touch. Remove before release.
+        let readout = """
+        (function () {
+            const box = document.createElement('div'), lines = [];
+            box.style.cssText = 'position:fixed;left:8px;bottom:6px;z-index:99999;pointer-events:none;'
+                + 'font:12px monospace;color:#0f0;background:rgba(0,0,0,.7);white-space:pre';
+            document.body.appendChild(box);
+            let t0 = 0, x0 = 0, y0 = 0, far = 0, moves = 0;
+            function show(s) {
+                lines.push(s);
+                if (lines.length > 3) lines.shift();
+                box.textContent = lines.join('\\n');
+            }
+            function add(s) {
+                if (!lines.length) lines.push('');
+                lines[lines.length-1] += s;
+                box.textContent = lines.join('\\n');
+            }
+            addEventListener('pointerdown', e => {
+                t0 = Date.now(); x0 = e.clientX; y0 = e.clientY; far = moves = 0;
+                show('down ' + e.pointerType + ' ' + Math.round(x0) + ',' + Math.round(y0));
+            }, true);
+            addEventListener('pointermove', e => {
+                moves++; far = Math.max(far, Math.hypot(e.clientX-x0, e.clientY-y0));
+            }, true);
+            for (const n of ['pointerup', 'pointercancel'])
+                addEventListener(n, e => add(' | ' + n.slice(7) + ' ' + (Date.now()-t0) + 'ms, '
+                    + moves + ' moves, ' + Math.round(far) + 'pt'), true);
+            const tap = window.nativeTap, send = window.sendWSMsg;
+            window.nativeTap = (x, y) => { add(' | app tap ' + Math.round(x) + ',' + Math.round(y)); tap(x, y); };
+            window.sendWSMsg = m => { if (m.startsWith('set_touch')) add(' | sent ' + m.slice(10)); send(m); };
+        })();
+        """
+        config.userContentController.addUserScript(WKUserScript(source: readout, injectionTime: .atDocumentEnd,
+                                                                forMainFrameOnly: true))
+
         webView = WKWebView(frame: view.bounds, configuration: config)
         webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         webView.navigationDelegate = self
